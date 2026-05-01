@@ -3,7 +3,7 @@
 A personal, multi-platform streaming app for your home network.
 
 - **Live TV** — watches IPTV channels from your own Xtream-Codes provider, with a Netflix-style channel rail (region/category filtering, EPG "now playing" data, multi-account slot pool so two TVs don't fight over one stream).
-- **Movies & TV shows** — searches TMDB, embeds the player from a third-party source (VidFast.pro). Click-to-enable "ad-free" mode runs a stealth headless-Chrome scrape that returns a direct m3u8 to the built-in player. Default playback is the embedded iframe (works everywhere, includes the source's ads). Ad-free is opt-in per movie.
+- **Movies & TV shows** — searches TMDB, embeds the player from a third-party source (VidFast.pro). Click-to-enable "ad-free" mode runs a stealth-patched Chromium scrape (`patchright`) that returns a direct m3u8 to the built-in player. Default playback is the embedded iframe (works everywhere, includes the source's ads). Ad-free is opt-in per movie.
 - **Profiles** — a Netflix-style profile picker so different family members / TVs get their own state and (optionally) their own pinned IPTV account.
 - **Runs anywhere** — Linux box, Mac, Raspberry Pi 4 with Android (LineageOS / KonstaKANG ATV) for a TV-friendly remote-control UI, or just open it in a browser on your phone.
 
@@ -23,7 +23,6 @@ You bring your own Xtream-Codes IPTV credentials and a free TMDB API key. TeleFl
 | **uv** | latest (Python package manager — install with `curl -LsSf https://astral.sh/uv/install.sh \| sh`) |
 | **TMDB API token** | Free at <https://www.themoviedb.org/settings/api> → "API Read Access Token" |
 | **Xtream-Codes provider** | _Optional._ Required only if you want the Live TV section. The app's movies/TV-show side works without one. |
-| **Google Chrome** | _Optional._ Only the **ad-free** movie path needs it (see [About ad-free movie playback](#about-ad-free-movie-playback)). Default iframe playback and Live TV don't. |
 | **Java 21 + Android SDK** | _Optional._ Only needed if you want to build the Android APK for a TV / phone. |
 
 ## Quickstart (local dev, ~5 minutes)
@@ -43,7 +42,7 @@ Then open <http://localhost:5173>:
 
 - You'll land on the profile picker. Pick "Default" (or create one).
 - The Home page shows trending movies & TV.
-- Click any movie → "Watch Now" → you'll see the embedded player (iframe). The "Enable ad-free" button on that page triggers the Chrome-based extractor; see [About ad-free movie playback](#about-ad-free-movie-playback) for what it needs.
+- Click any movie → "Watch Now" → you'll see the embedded player (iframe). The "Enable ad-free" button on that page triggers the patchright extractor; see [About ad-free movie playback](#about-ad-free-movie-playback) for what it needs.
 - If you set up IPTV in `backend/.env`, the **Live** tab shows your channel rail.
 
 If something doesn't work, jump to [Troubleshooting](#troubleshooting).
@@ -77,30 +76,25 @@ The minimum to start is `TMDB_API_KEY`. IPTV is opt-in and off by default. Every
 Movies and TV shows have **two** playback modes:
 
 1. **Iframe (default)** — embeds the source's player page. Works everywhere with no extra dependencies. Includes the source's pre-roll ads.
-2. **Ad-free** — opt-in via a button on the watch page. The backend launches a stealth-patched Chrome (`patchright`), navigates the source page, captures the underlying m3u8, and feeds it to the built-in `hls.js` player. Adds ~30–75s on cache miss; cached for 30 min after.
+2. **Ad-free** — opt-in via a button on the watch page. The backend launches `patchright` (a stealth-patched Chromium fork), navigates the source page, captures the underlying m3u8, and feeds it to the built-in `hls.js` player. Adds ~30–75s on cache miss; cached for 30 min after.
 
-### Requirements for ad-free mode
+### Setup for ad-free mode
 
-The backend host (the machine running `uvicorn`) needs:
-
-- **Google Chrome** installed (the actual `Google Chrome` package, not Chromium — the extractor pins to `channel: "chrome"`). Install:
-  - macOS: download from <https://www.google.com/chrome/>
-  - Debian/Ubuntu: `wget -qO- https://dl.google.com/linux/linux_signing_key.pub | sudo apt-key add - && sudo sh -c 'echo "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main" >> /etc/apt/sources.list.d/google-chrome.list' && sudo apt update && sudo apt install -y google-chrome-stable`
-  - Raspberry Pi (ARM): Google Chrome doesn't ship for ARM Linux. Either run the backend on an x86 box, run it on a Pi with a desktop and use Chromium-as-Chrome via a symlink (untested; iframe playback always works as a fallback), or just leave ad-free disabled.
-- **A graphical display.** The extractor runs in `headless=False` mode on purpose (Cloudflare blocks headless even with stealth patches). On a desktop OS this is fine. On a headless Linux server, install `xvfb` and prefix the backend command with `xvfb-run -a`. See the systemd unit example below.
-- **Don't have your daily-driver Chrome already running** with a profile that fights for the same user-data-dir. The extractor uses its own profile dir under `$TMPDIR`, but Chrome 116+ sometimes forwards new launches to an existing session. If extraction logs show `Opening in existing browser session`, close your other Chrome windows or set `PATCHRIGHT_PROFILE_DIR` to a path well outside Chrome's known dirs.
-
-### To disable ad-free entirely
-
-If you don't want any of the above, set `EXTRACTION_ENABLED=false` in `backend/.env`. The `patchright` package will still install (it's a Python dep), but the browser is never launched. Movies still play via the default iframe.
-
-After install, run this one-time step to download the stealth assets `patchright` ships with:
+`patchright` is already a Python dependency, so `make install` pulls it in. After install, run this one-time step to download the stealth-patched Chromium binary it uses:
 
 ```bash
 cd backend && uv run patchright install chromium
 ```
 
-(This is harmless even if you only use system Chrome — `patchright` ships some assets it needs at runtime.)
+That's it for the package side. You do **not** need to install Google Chrome — patchright ships its own bundled Chromium and uses that.
+
+The one runtime caveat:
+
+- **A graphical display is required.** The extractor runs in `headless=False` on purpose (Cloudflare blocks headless even with stealth patches). On a desktop OS this is fine. On a headless Linux server (e.g. a Pi without a desktop), install `xvfb` and prefix the backend command with `xvfb-run -a` so the windowed Chromium has a virtual display to attach to. The systemd example below shows where.
+
+### To disable ad-free entirely
+
+If you don't want extraction at all (e.g. you're on a tiny ARM box and can't run a graphical browser), set `EXTRACTION_ENABLED=false` in `backend/.env`. Movies still play via the default iframe — only the opt-in "Ad-free" button is a no-op.
 
 ## Deploying on a home server (Pi 4, mini-PC, anything Linux)
 
@@ -149,9 +143,10 @@ Edit `frontend/.env`:
 make install
 make build              # produces frontend/dist/
 
-# Optional — only if you want ad-free movie mode AND your machine has
-# Chrome installed + a graphical display (or xvfb). See the
-# "About ad-free movie playback" section above for the full constraints.
+# Optional — only if you want ad-free movie mode. Downloads the
+# stealth-patched Chromium that patchright uses (~300 MB).
+# Also needs a graphical display at runtime (or xvfb on a headless server).
+# See the "About ad-free movie playback" section above.
 cd backend && uv run patchright install chromium && cd ..
 ```
 
@@ -177,7 +172,7 @@ RestartSec=3
 WantedBy=multi-user.target
 ```
 
-> **Headless server + ad-free mode:** if you set `EXTRACTION_ENABLED=true` on a server with no display, install xvfb (`sudo apt install -y xvfb`) and prefix the `ExecStart` line with `/usr/bin/xvfb-run -a` so the windowed Chrome has a virtual display to attach to. If your Pi is ARM-only and can't install Google Chrome, leave `EXTRACTION_ENABLED=false` (the default) — iframe playback still works.
+> **Headless server + ad-free mode:** if you set `EXTRACTION_ENABLED=true` on a server with no display, install xvfb (`sudo apt install -y xvfb`) and prefix the `ExecStart` line with `/usr/bin/xvfb-run -a` so the windowed Chromium has a virtual display to attach to. If you don't care about ad-free, leave `EXTRACTION_ENABLED=false` (the default) — iframe playback still works without any browser.
 
 Then:
 
@@ -307,17 +302,14 @@ Stop any other backend instance, then `rm backend/.cache/teleflix-profiles.sqlit
 **`make dev` says port 5173 (or 8001) is in use.**
 Something else is bound. `lsof -i :5173` to find it. Either stop it, or change the port in `frontend/vite.config.ts` (frontend) or pass `--port` to `uvicorn` in `backend/Makefile` (backend).
 
-**`make install` fails on the backend with a Playwright/Patchright error.**
-The ad-free movie extractor uses a stealth-patched browser. After install, run `cd backend && uv run patchright install chromium` to download its assets.
-
-**Ad-free mode hangs / errors with `Opening in existing browser session` or `TargetClosedError`.**
-You have a regular Chrome window open with a profile that's blocking patchright from launching its own. Quit Chrome (or all profiles of it), then retry. If that's not workable for you, set `EXTRACTION_ENABLED=false` in `backend/.env` and use the default iframe playback.
+**Ad-free mode errors with `Executable doesn't exist` or similar browser-not-found error.**
+You haven't downloaded patchright's bundled Chromium yet. Run `cd backend && uv run patchright install chromium`.
 
 **Ad-free mode errors with `BrowserType.launch_persistent_context: Browser closed unexpectedly` on a Pi or headless server.**
-The extractor opens a visible Chrome window — there's no display attached. Either (a) install `xvfb` and prefix the backend with `xvfb-run -a` (see the systemd note in the Pi deploy section), or (b) leave `EXTRACTION_ENABLED=false` and use iframe playback.
+The extractor opens a visible Chromium window — there's no display attached. Either (a) install `xvfb` and prefix the backend with `xvfb-run -a` (see the systemd note in the Pi deploy section), or (b) leave `EXTRACTION_ENABLED=false` and use iframe playback.
 
-**Ad-free mode errors with `Executable doesn't exist at /…/Google Chrome`.**
-Google Chrome isn't installed on the host running the backend. Install it (see [About ad-free movie playback](#about-ad-free-movie-playback)) or set `EXTRACTION_ENABLED=false`.
+**Ad-free mode hangs or `TargetClosedError`.**
+Usually a transient Cloudflare challenge or a browser crash. Retry; if it persists, restart the backend so the persistent Chromium profile is recreated. As a fallback, set `EXTRACTION_ENABLED=false` and use iframe playback.
 
 ## Legal
 
