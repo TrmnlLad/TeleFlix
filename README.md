@@ -64,6 +64,16 @@ The minimum to start is `TMDB_API_KEY`. IPTV is opt-in and off by default. Every
 | `IPTV_ENABLED` | No | `false` by default. Set `true` to enable Live TV. |
 | `IPTV_HOSTS` | If IPTV on | The "DNS" / "Premium DNS" hostnames your IPTV provider gave you, comma-separated, **with the `http://` prefix kept exactly as the provider listed them**. Most Xtream-Codes providers serve plain HTTP. Multiple hosts are mirrors — TeleFlix fails over between them automatically. |
 | `IPTV_USERNAME` / `IPTV_PASSWORD` | If IPTV on | Your provider login (the same creds you'd put into a Smarters / OTT app). Or use `IPTV_ACCOUNTS` if you have more than one login. |
+
+> **If you received these credentials from the repo owner directly**, the provider info card maps to env vars like this:
+>
+> ```env
+> IPTV_HOSTS=http://candycloudtrex.fyi,http://candycloudtrex.men,http://candytrex.fyi
+> IPTV_USERNAME=<paste the Username from the card>
+> IPTV_PASSWORD=<paste the Password from the card>
+> ```
+>
+> The fourth line on the card — `Smarters: http://mag.marsweb.co` — is the portal URL for legacy IPTV apps (Smarters, TiviMate, etc.). **Don't** put it in `IPTV_HOSTS` or anywhere else here; TeleFlix doesn't use that portal. The three Premium DNS hosts above are the only ones the backend needs.
 | `IPTV_ACCOUNTS` | No | JSON list of accounts for slot-pool playback (two TVs, two accounts). |
 | `IPTV_PROFILES` | No | JSON list of TV/household profiles, optionally pinned to specific accounts. |
 | `REDIS_URL` | No | Empty = in-process cache (fine for a Pi). Set if you run Redis. |
@@ -90,6 +100,16 @@ On a default home network nothing here matters — just skip ahead. Read this se
 
 - **Plain HTTP egress matters for IPTV.** Your provider's Premium DNS URLs are `http://`, not `https://`. If you've configured your firewall to block outbound port 80 (or to MITM/inspect HTTP and break it), Live TV will hang on the channel list with no useful error. The fix is to add explicit allow rules in pfSense (or whatever) for those exact hostnames on TCP/80. Same in reverse: if you log outbound traffic and see hangs, check `journalctl -u teleflix -f` for `ConnectTimeout`/`ReadTimeout` against your provider host — that's the signal.
 - **DNS blocklists sometimes flag IPTV provider domains.** Lists like Steven Black's "fakenews + gambling + pirated" or NextDNS's "potentially harmful domains" occasionally drop legitimate IPTV provider hostnames. If your DNS layer blocks them, the backend logs `getaddrinfo failed` and the channel list won't load. Whitelist them in Pi-hole / AdGuard Home / NextDNS.
+
+If the credentials shared with you point at the owner's specific provider, the exact hostnames to allowlist (firewall + DNS) are:
+
+```
+candycloudtrex.fyi
+candycloudtrex.men
+candytrex.fyi
+```
+
+All three on TCP/80 (plain HTTP). For pfSense: a single alias holding all three FQDNs and a LAN→WAN allow rule on TCP/80 to that alias is the cleanest setup.
 
 If you only care about movies/TV and leave IPTV off, only the TMDB + VidFast rows matter.
 
@@ -313,7 +333,7 @@ Your frontend can't reach the backend. Check `VITE_API_BASE` in `frontend/.env` 
 IPTV isn't enabled or the credentials are wrong. Check `IPTV_ENABLED=true`, `IPTV_HOSTS=…`, and that the username/password log into your provider's normal portal too. The backend logs (`journalctl -u teleflix -f`) will tell you specifically what failed.
 
 **Live TV channel rail spins forever / "categories failed to load" / `ReadTimeout` in the backend logs.**
-The backend can't reach your provider's hosts. From the host running the backend, try `curl -I http://your-provider-host` (substitute the first hostname from your `IPTV_HOSTS`). If it hangs or fails, your firewall or DNS layer is blocking outbound HTTP to that hostname. See [Network access](#network-access-firewall--dns-allowlists). pfSense + strict-outbound users almost always need to add a hostname allow rule on TCP/80.
+The backend can't reach your provider's hosts. From the host running the backend, try `curl -I http://candycloudtrex.fyi` (or whichever hostname is first in your `IPTV_HOSTS`). If it hangs or fails, your firewall or DNS layer is blocking outbound HTTP to that hostname. See [Network access](#network-access-firewall--dns-allowlists). pfSense + strict-outbound users almost always need to add a hostname allow rule on TCP/80.
 
 **Movies fail to load metadata / "Failed to resolve title" / TMDB errors in the logs.**
 The backend can't reach TMDB. Check outbound HTTPS to `api.themoviedb.org` is allowed. If you run a strict DNS allowlist, whitelist `*.themoviedb.org` and `*.tmdb.org`.
