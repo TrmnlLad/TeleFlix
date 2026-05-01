@@ -334,16 +334,43 @@ function BrowserIptvPlayer({
     video.src = src;
   }, [src, onFatalError]);
 
-  // MANDATORY: release-on-unmount via sendBeacon (preserved invariant).
-  // sendBeacon cannot carry custom headers (browser limitation), so the
-  // X-Teleflix-Profile header is omitted on this path; the backend
-  // require_profile dep falls back to "default" on the audit log line.
-  // Release is keyed by session_id, so missing profile doesn't affect
-  // correctness — only the audit field. The keepalive fetch fallback
-  // does support headers, so it gets the real profile id.
+  // MANDATORY: release the IPTV slot when this <video> stops being watched.
+  //
+  // The naive version of this hook (release on React unmount only) misses
+  // the case that bit us most: iPhone Safari standalone-PWA backgrounding.
+  // iOS suspends the WebView when the user goes home, locks the screen, or
+  // switches apps — but it does NOT unmount React. The `useEffect` cleanup
+  // never runs, so the backend keeps the slot allocated under the iPhone's
+  // session-id. Other devices on the same Xtream account (Android TV APK,
+  // a second tab, a friend's TV) then hit IPTV_SLOT_BUSY for up to 5 min
+  // until the backend's idle reaper sweeps. We've seen this cause "live
+  // tv works on phone but breaks on the Pi" symptoms in the wild.
+  //
+  // Fix: listen for pagehide + visibilitychange:hidden in addition to the
+  // unmount path. pagehide is iOS's reliable "page is going away" signal
+  // (replaces the unreliable beforeunload). visibilitychange:hidden fires
+  // earlier — on backgrounding — and we debounce it 5s so a brief
+  // notification check doesn't tear the session down. The `released` flag
+  // makes every release path idempotent so a sequence like
+  //   visibilitychange → pagehide → unmount
+  // results in exactly one beacon, not three.
+  //
+  // sendBeacon doesn't support custom headers (browser limitation), so the
+  // X-Teleflix-Profile header is omitted; release is keyed by session_id
+  // so the audit-log profile field is the only thing affected. The
+  // keepalive fetch fallback supports headers and gets the real profile.
   useEffect(() => {
-    return () => {
-      if (!sessionId) return;
+    if (!sessionId) return;
+    let released = false;
+    let pendingHidden: ReturnType<typeof setTimeout> | null = null;
+
+    const release = () => {
+      if (released) return;
+      released = true;
+      if (pendingHidden) {
+        clearTimeout(pendingHidden);
+        pendingHidden = null;
+      }
       const url = apiUrl(`/iptv/stream/release/${sessionId}`);
       try {
         if (typeof navigator !== "undefined" && navigator.sendBeacon) {
@@ -358,6 +385,29 @@ function BrowserIptvPlayer({
       } catch {
         /* best-effort */
       }
+    };
+
+    const onVisibilityChange = () => {
+      if (released) return;
+      if (document.visibilityState === "hidden") {
+        // 5s grace covers brief notification glances; pagehide below is
+        // the no-grace fallback for hard-exit cases iOS doesn't fire
+        // visibilitychange for first.
+        pendingHidden ??= setTimeout(release, 5_000);
+      } else if (pendingHidden) {
+        clearTimeout(pendingHidden);
+        pendingHidden = null;
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", release);
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", release);
+      if (pendingHidden) clearTimeout(pendingHidden);
+      release();
     };
   }, [sessionId]);
 

@@ -117,7 +117,7 @@ export function VirtualKeyboard({
         onClick={onClose}
         className="absolute inset-0 bg-black/70"
       />
-      <div className="relative w-full max-w-3xl rounded-t-2xl border-t border-bg-3 bg-bg-1 px-6 pb-6 pt-5 shadow-2xl">
+      <div className="relative w-full max-w-3xl rounded-t-2xl border-t border-bg-3 bg-bg-1 px-2 pb-6 pt-5 shadow-2xl sm:px-6">
         <div className="mb-4 flex items-center gap-3">
           <div className="flex-1 truncate rounded-md border border-bg-3 bg-bg-2 px-4 py-2 text-base text-text-1">
             {value || (
@@ -140,13 +140,20 @@ export function VirtualKeyboard({
           {ROWS.map((row, ri) => (
             <div
               key={ri}
-              className="flex justify-center gap-1.5"
-              style={{ paddingLeft: `${ri * 12}px`, paddingRight: `${ri * 12}px` }}
+              // Stagger is sm-and-up only — phone-portrait can't spare the
+              // horizontal real estate, the edge keys would clip.
+              className={cn(
+                "flex justify-center gap-1 sm:gap-1.5",
+                ri === 1 && "sm:px-3",
+                ri === 2 && "sm:px-6",
+                ri === 3 && "sm:px-9",
+              )}
             >
               {row.map((c, ci) => (
                 <KeyButton
                   key={c}
                   onClick={() => append(c)}
+                  fillRow
                   refCallback={ri === 0 && ci === 0 ? firstKeyRef : null}
                 >
                   {c.toUpperCase()}
@@ -154,8 +161,8 @@ export function VirtualKeyboard({
               ))}
             </div>
           ))}
-          <div className="flex justify-center gap-1.5 pt-2">
-            <KeyButton onClick={() => append(" ")} className="w-32 sm:w-40">
+          <div className="flex justify-center gap-1 pt-2 sm:gap-1.5">
+            <KeyButton onClick={() => append(" ")} className="w-24 sm:w-40">
               Space
             </KeyButton>
             <KeyButton onClick={backspace} ariaLabel="Backspace">
@@ -189,6 +196,9 @@ interface KeyButtonProps {
   ariaLabel?: string;
   variant?: "default" | "accent" | "muted";
   refCallback?: RefObject<HTMLButtonElement> | null;
+  /** Letter/number keys opt in: flex-share the row's width on phone-
+   * portrait so 10 keys fit in ~390px, snap back to fixed 44px at sm+. */
+  fillRow?: boolean;
 }
 
 function KeyButton({
@@ -198,6 +208,7 @@ function KeyButton({
   ariaLabel,
   variant = "default",
   refCallback,
+  fillRow = false,
 }: KeyButtonProps): ReactNode {
   return (
     <button
@@ -206,7 +217,10 @@ function KeyButton({
       onClick={onClick}
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex h-11 min-w-[2.75rem] items-center justify-center rounded-md text-sm font-semibold uppercase transition",
+        "inline-flex h-11 items-center justify-center rounded-md text-sm font-semibold uppercase transition",
+        fillRow
+          ? "min-w-0 flex-1 basis-0 sm:min-w-[2.75rem] sm:flex-none sm:basis-auto"
+          : "min-w-[2.75rem]",
         variant === "default" &&
           "bg-bg-2 text-text-1 hover:bg-bg-3 focus-visible:scale-110 focus-visible:bg-accent focus-visible:text-white",
         variant === "accent" &&
