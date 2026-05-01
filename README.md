@@ -9,10 +9,6 @@ A personal, multi-platform streaming app for your home network.
 
 You bring your own Xtream-Codes IPTV credentials and a free TMDB API key. TeleFlix is the player — it doesn't ship any content, channels, or accounts.
 
-## Screenshot
-
-> _(Add screenshots here once deployed.)_
-
 ## What you need
 
 | | |
