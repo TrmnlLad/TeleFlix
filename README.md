@@ -58,8 +58,8 @@ The minimum to start is `TMDB_API_KEY`. IPTV is opt-in and off by default. Every
 | `TMDB_API_KEY` | **Yes** | Your TMDB v4 read access token. |
 | `CORS_ALLOWED_ORIGINS` | Yes (defaulted) | Origins the frontend is served from. Add your Pi's LAN URL here when deploying. |
 | `IPTV_ENABLED` | No | `false` by default. Set `true` to enable Live TV. |
-| `IPTV_HOSTS` | If IPTV on | Comma-separated provider hosts (e.g. `http://line.example.tv:80`). |
-| `IPTV_USERNAME` / `IPTV_PASSWORD` | If IPTV on | Your provider login. (Or use `IPTV_ACCOUNTS` for multiple.) |
+| `IPTV_HOSTS` | If IPTV on | The "DNS" / "Premium DNS" hostnames your IPTV provider gave you, comma-separated, **with the `http://` prefix kept exactly as the provider listed them**. Most Xtream-Codes providers serve plain HTTP. Multiple hosts are mirrors — TeleFlix fails over between them automatically. |
+| `IPTV_USERNAME` / `IPTV_PASSWORD` | If IPTV on | Your provider login (the same creds you'd put into a Smarters / OTT app). Or use `IPTV_ACCOUNTS` if you have more than one login. |
 | `IPTV_ACCOUNTS` | No | JSON list of accounts for slot-pool playback (two TVs, two accounts). |
 | `IPTV_PROFILES` | No | JSON list of TV/household profiles, optionally pinned to specific accounts. |
 | `REDIS_URL` | No | Empty = in-process cache (fine for a Pi). Set if you run Redis. |

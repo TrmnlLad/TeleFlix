@@ -15,7 +15,7 @@
     "gen:api": "openapi-typescript src/api/teleflix/openapi.json -o src/api/teleflix/schema.ts",
     "gen:all": "pnpm gen:api:snapshot && pnpm gen:api",
     "cap:sync": "pnpm build && pnpm cap sync android",
-    "cap:apk": "pnpm cap:sync && cd android && JAVA_HOME=${JAVA_HOME:-/opt/homebrew/Cellar/openjdk@21/21.0.11/libexec/openjdk.jdk/Contents/Home} ./gradlew assembleDebug"
+    "cap:apk": "pnpm cap:sync && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
     "@capacitor/android": "^8.3.1",

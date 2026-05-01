@@ -114,7 +114,7 @@ def create_app() -> FastAPI:
         title="TeleFlix Scraper",
         description=(
             "Resolves a movie or series title (+ season/episode for TV) to an embeddable "
-            "VidFast.pro URL. See docs/scraper-spec.md for the full contract."
+            "VidFast.pro URL, plus IPTV (Live TV / EPG) endpoints when enabled."
         ),
         version=__version__,
         lifespan=lifespan,
