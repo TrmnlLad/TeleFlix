@@ -27,6 +27,8 @@ You bring your own Xtream-Codes IPTV credentials and a free TMDB API key. TeleFl
 
 ## Quickstart (local dev, ~5 minutes)
 
+> **Goal of this quickstart:** prove the app runs on your machine. Just localhost. Don't worry about LAN access, your Pi, your phone, or the APK yet — those have their own sections further down. Get the green light here first.
+
 ```bash
 git clone <your-repo> teleflix
 cd teleflix
@@ -41,11 +43,13 @@ make dev                                   # runs both, Ctrl-C stops both
 Then open <http://localhost:5173>:
 
 - You'll land on the profile picker. Pick "Default" (or create one).
-- The Home page shows trending movies & TV.
-- Click any movie → "Watch Now" → you'll see the embedded player (iframe). The "Enable ad-free" button on that page triggers the patchright extractor; see [About ad-free movie playback](#about-ad-free-movie-playback) for what it needs.
+- The Home page shows trending movies & TV from TMDB.
+- Click any movie → "Watch Now" → the iframe player loads. The "Enable ad-free" button on that page triggers the patchright extractor; see [About ad-free movie playback](#about-ad-free-movie-playback) for what it needs.
 - If you set up IPTV in `backend/.env`, the **Live** tab shows your channel rail.
 
 If something doesn't work, jump to [Troubleshooting](#troubleshooting).
+
+Once this works, you can move on to [LAN access from phones / TVs](#deploying-on-a-home-server-pi-4-mini-pc-anything-linux) or [Building the Android APK](#building-the-android-apk-optional). Both are layered on top of this same setup — you don't redo anything.
 
 ## Configuration
 
@@ -70,6 +74,24 @@ The minimum to start is `TMDB_API_KEY`. IPTV is opt-in and off by default. Every
 |---|---|---|
 | `VITE_API_BASE` | Yes | Backend URL. `http://localhost:8001` for local dev; `http://<pi-lan-ip>:8001` for LAN deploy. |
 | `VITE_TMDB_TOKEN` | Yes | Same TMDB token your backend uses. |
+
+### Network access (firewall + DNS allowlists)
+
+On a default home network nothing here matters — just skip ahead. Read this section if you run a deep firewall (pfSense, OPNsense, EdgeRouter with strict outbound rules) or an upstream DNS filter (Pi-hole, AdGuard Home, NextDNS with custom blocklists). The host running the backend needs **outbound** access to:
+
+| Destination | Why | Port / scheme |
+|---|---|---|
+| `api.themoviedb.org`, `image.tmdb.org` | Movie/TV metadata + posters | HTTPS 443 |
+| `vidfast.pro` (and the CDNs it serves) | Movie/TV iframe + ad-free extraction | HTTPS 443 |
+| Your IPTV provider's "Premium DNS" hostnames (the ones you put in `IPTV_HOSTS`) | Live TV channel list, EPG data, video segments | **HTTP** 80 (or whatever port your provider URL specifies) |
+| The hosts in `IPTV_IMAGE_PROXY_ALLOWED_HOSTS` | Channel logos in the rail | HTTP/HTTPS, varies by provider |
+
+**Two practical things that bite people:**
+
+- **Plain HTTP egress matters for IPTV.** Your provider's Premium DNS URLs are `http://`, not `https://`. If you've configured your firewall to block outbound port 80 (or to MITM/inspect HTTP and break it), Live TV will hang on the channel list with no useful error. The fix is to add explicit allow rules in pfSense (or whatever) for those exact hostnames on TCP/80. Same in reverse: if you log outbound traffic and see hangs, check `journalctl -u teleflix -f` for `ConnectTimeout`/`ReadTimeout` against your provider host — that's the signal.
+- **DNS blocklists sometimes flag IPTV provider domains.** Lists like Steven Black's "fakenews + gambling + pirated" or NextDNS's "potentially harmful domains" occasionally drop legitimate IPTV provider hostnames. If your DNS layer blocks them, the backend logs `getaddrinfo failed` and the channel list won't load. Whitelist them in Pi-hole / AdGuard Home / NextDNS.
+
+If you only care about movies/TV and leave IPTV off, only the TMDB + VidFast rows matter.
 
 ## About ad-free movie playback
 
@@ -289,6 +311,15 @@ Your frontend can't reach the backend. Check `VITE_API_BASE` in `frontend/.env` 
 
 **Live TV channels don't load (works for movies though).**
 IPTV isn't enabled or the credentials are wrong. Check `IPTV_ENABLED=true`, `IPTV_HOSTS=…`, and that the username/password log into your provider's normal portal too. The backend logs (`journalctl -u teleflix -f`) will tell you specifically what failed.
+
+**Live TV channel rail spins forever / "categories failed to load" / `ReadTimeout` in the backend logs.**
+The backend can't reach your provider's hosts. From the host running the backend, try `curl -I http://your-provider-host` (substitute the first hostname from your `IPTV_HOSTS`). If it hangs or fails, your firewall or DNS layer is blocking outbound HTTP to that hostname. See [Network access](#network-access-firewall--dns-allowlists). pfSense + strict-outbound users almost always need to add a hostname allow rule on TCP/80.
+
+**Movies fail to load metadata / "Failed to resolve title" / TMDB errors in the logs.**
+The backend can't reach TMDB. Check outbound HTTPS to `api.themoviedb.org` is allowed. If you run a strict DNS allowlist, whitelist `*.themoviedb.org` and `*.tmdb.org`.
+
+**Channel logos in the rail are blank / 403 in the browser network tab.**
+Either the logo's host isn't in `IPTV_IMAGE_PROXY_ALLOWED_HOSTS` (open `backend/.env`, add the host shown in the failed image URL), or the backend's outbound to that host is firewall-blocked. Default list works for most providers; expand if logos for specific channels stay blank.
 
 **"Slot busy" banner when starting Live TV.**
 You only have one IPTV account configured and another device is already streaming. Either stop the other stream, or configure a second account via `IPTV_ACCOUNTS` so each TV gets its own slot.
