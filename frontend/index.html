@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" class="bg-bg">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <!-- viewport-fit=cover lets us paint behind iPhone notches and the
+         home indicator; safe-area-inset-* CSS utilities reclaim the
+         space where needed. We deliberately do NOT set user-scalable=no
+         — iOS Safari ignores it for accessibility (users can always
+         pinch-zoom regardless), and adding it just trips a11y lints.
+         Pinch-zoom-induced sticky layout glitches are addressed at the
+         CSS + JS layer (see lib/ios-viewport-fix.ts and the transform-
+         gpu hints on sticky elements). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#080b14" />
+    <!-- iOS hooks. We're not a PWA yet but these make Safari + "Add to
+         Home Screen" launches feel native: full-bleed status bar
+         (black-translucent), no auto telephone-link parsing on
+         channel names like "552782", and a custom home-screen title. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="TeleFlix" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <title>TeleFlix</title>
+  </head>
+  <body class="bg-bg text-text-1 antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

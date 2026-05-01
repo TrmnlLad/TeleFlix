@@ -1,0 +1,170 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+    color-scheme: dark;
+    /* iOS: kill the rubber-band scroll on horizontal pan + tap-flash. */
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply min-h-screen bg-bg text-text-1;
+    /* DO NOT pad body for safe-area on left/right — that shrinks the
+       whole layout and leaves visible black bars on landscape iPhones
+       (the notch side has ~47px of inset). Body extends edge-to-edge;
+       individual containers (header, hero text, player chrome) opt in
+       to safe-area padding via the .safe-px utility below. This is the
+       Netflix / YouTube edge-to-edge pattern.
+       Top/bottom insets are not applied at the body level either —
+       Safari's URL chrome already accounts for the notch on top, and
+       the home indicator on the bottom is allowed to overlap content
+       (the iOS HIG explicitly accepts this for media apps).
+       Smooth momentum scrolling on iOS WebKit + suppress pull-to-
+       refresh stretching the layout at the top. */
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    /* The PAGE itself never scrolls horizontally. Internal carousels
+       (.row-scroller) have their own overflow-x and keep working —
+       this rule only kills page-level horizontal scroll.
+       Why: on iPhone landscape Safari, if any flex/grid descendant is
+       even 1px wider than the layout viewport (a long channel title,
+       a video element's intrinsic width before object-contain kicks in,
+       a flex-1 child without min-w-0), iOS exposes a horizontal scroll
+       affordance. The sticky header's `top: 0` then references the
+       layout viewport, but `left` doesn't shift with the user's
+       horizontal scroll position — so once the user side-scrolls (or
+       a pinch-zoom gesture leaves them off-axis), the header pins to
+       the wrong x-coordinate and looks visually broken until the next
+       React render moves it.
+       `clip` (vs `hidden`) doesn't establish a scrolling container,
+       so position-sticky descendants still pin against the html-level
+       scroll without behavior changes. iOS Safari 15.4+ supports it;
+       earlier versions degrade to ignoring the rule, which is
+       acceptable since this is a hardening fix, not a layout
+       requirement. */
+    overflow-x: clip;
+  }
+
+  /* Touch-target floor — iOS HIG says interactive elements should be
+     ≥44px. Apply to <button> and <a> by default; components that need
+     denser layouts (the rail rows, the player chrome) opt out. */
+  button,
+  a[role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  *:focus-visible {
+    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-bg;
+    /* Spatial-nav scroll-into-view spacing — keeps the focus ring off the
+     * row-mask edge fade and gives the focused element room to breathe
+     * when D-pad arrows scroll it into view. */
+    scroll-margin: 100px;
+    scroll-margin-inline: 64px;
+  }
+
+  /* Native control quirks on iOS Safari: round the corners and remove
+     default chrome on text inputs / selects so they match our dark UI. */
+  input,
+  select,
+  textarea {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+}
+
+@layer utilities {
+  .row-scroller {
+    scrollbar-width: none;
+    /* iOS momentum scroll on horizontal carousels. */
+    -webkit-overflow-scrolling: touch;
+    /* Trailing padding so the last card isn't pinned to the viewport
+       right edge on overflow-scroll — gives it visual breathing room
+       and matches the leading 4-px gap from the parent container's
+       px-4. Body-level safe-area-inset-right already covers notch
+       padding so we don't double up. */
+    scroll-padding-right: 16px;
+    padding-right: 16px;
+  }
+  .row-scroller::-webkit-scrollbar {
+    display: none;
+  }
+  /* Scroll-snap is touch-device only. On Android TV, the spatial-nav
+     module focuses cards and calls scrollIntoView({ block: nearest,
+     inline: nearest, behavior: smooth }) to bring them into view. With
+     scroll-snap-type active, the browser overrides that smooth-scrolled
+     position to snap to the nearest snap point AFTER the scroll
+     completes — which fights spatial-nav's geometric scoring and lands
+     focus on a card that's snap-aligned but visually shifted. Snap is
+     a phone gesture polish; D-pad navigation needs precise scroll
+     control. (pointer: coarse) targets touchscreens only — TV's
+     System WebView reports (pointer: fine), so the snap stays off
+     there even though widths exceed the touch breakpoints. */
+  @media (pointer: coarse) {
+    .row-scroller {
+      scroll-snap-type: x proximity;
+    }
+    .row-scroller > * {
+      scroll-snap-align: start;
+    }
+  }
+  /* row-mask is a desktop nicety — fades the edges of the carousel for
+     the "more content off-screen" hint. On mobile it clips the last
+     card by ~48px (the screenshot showed "ADN 40" cut off), so we
+     scope it to lg+ where the row is wide enough that the fade looks
+     intentional. */
+  .row-mask {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+  @media (min-width: 1024px) {
+    .row-mask {
+      mask-image: linear-gradient(to right, transparent 0, black 24px, black calc(100% - 48px), transparent 100%);
+      -webkit-mask-image: linear-gradient(to right, transparent 0, black 24px, black calc(100% - 48px), transparent 100%);
+    }
+  }
+  .card-zoom {
+    transition: transform 200ms ease, box-shadow 200ms ease;
+  }
+  /* Touch devices don't have hover; scale-on-hover is a desktop-only
+     polish that on touch ends up "stuck" after tapping. */
+  @media (hover: hover) and (pointer: fine) {
+    .card-zoom:hover,
+    .card-zoom:focus-visible {
+      transform: scale(1.05);
+      z-index: 10;
+    }
+  }
+
+  /* Safe-area utilities. Use these on containers that hold critical
+     text (header, hero copy) so a notch on landscape iPhone doesn't
+     overlap them. Body itself stays edge-to-edge so backgrounds fill
+     the device.
+     The max() pattern ensures the design's intended padding remains
+     on non-notched devices (env() resolves to 0). On a notched iPhone
+     in landscape, padding expands to clear the notch cleanly. */
+  .safe-px-3 {
+    padding-left: max(env(safe-area-inset-left), 0.75rem);
+    padding-right: max(env(safe-area-inset-right), 0.75rem);
+  }
+  .safe-px-4 {
+    padding-left: max(env(safe-area-inset-left), 1rem);
+    padding-right: max(env(safe-area-inset-right), 1rem);
+  }
+  .safe-px-6 {
+    padding-left: max(env(safe-area-inset-left), 1.5rem);
+    padding-right: max(env(safe-area-inset-right), 1.5rem);
+  }
+  /* Aliases kept for components that explicitly opt in to top/bottom
+     insets (the player's overlay chrome will use these later if we go
+     full PWA / "add to home screen" launches). */
+  .safe-pt {
+    padding-top: env(safe-area-inset-top);
+  }
+  .safe-pb {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}

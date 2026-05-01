@@ -1,0 +1,174 @@
+"""FastAPI application factory."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app import __version__
+from app.api import health, iptv, iptv_stream_proxy, resolve, stream_proxy
+from app.config import get_settings
+from app.extractors import browser_pool
+from app.http.client import close_clients
+from app.iptv import client as iptv_client
+from app.iptv import prober as iptv_prober
+from app.iptv import slot as iptv_slot
+from app.iptv.epg import api as iptv_epg_api
+from app.iptv.epg import watcher as iptv_epg_watcher
+from app.logging_config import configure_logging, get_logger
+from app.middleware.error_handler import register_error_handlers
+from app.middleware.rate_limit import register_rate_limit
+from app.middleware.request_id import RequestIdMiddleware
+from app.profiles import auto_import as profiles_auto_import
+from app.profiles import cache as profiles_cache
+from app.profiles import db as profiles_db
+from app.profiles import reconciliation as profiles_reconciliation
+from app.profiles import router as profiles_router
+
+
+async def _run_profiles_migrations() -> None:
+    """Run alembic upgrade head in a thread (sync alembic, async lifespan).
+
+    Wrapped in try/except so a corrupted DB / lock contention / schema
+    drift surfaces as a structured log line at startup. The exception
+    re-raises so uvicorn fails-loud rather than serving against a
+    half-migrated DB.
+    """
+    from alembic import command
+    from alembic.config import Config
+
+    log = get_logger(__name__)
+    backend_root = Path(__file__).resolve().parents[1]
+    cfg = Config(str(backend_root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(backend_root / "migrations"))
+    t0 = asyncio.get_event_loop().time()
+    log.info("profiles_migrations_starting", db_path=str(backend_root / ".cache" / "teleflix-profiles.sqlite"))
+    try:
+        await asyncio.to_thread(command.upgrade, cfg, "head")
+    except Exception:
+        log.exception("profiles_migrations_failed")
+        raise
+    log.info(
+        "profiles_migrations_complete",
+        elapsed_s=round(asyncio.get_event_loop().time() - t0, 3),
+    )
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    configure_logging(settings)
+    log = get_logger(__name__)
+    log.info(
+        "app_startup",
+        environment=settings.environment,
+        redis=bool(settings.use_redis),
+        version=__version__,
+    )
+    # Profiles persistence runs unconditionally — the frontend's
+    # <ProfileGate> calls /profiles on every cold-start regardless of
+    # IPTV state, and a 404 from the gate would lock the user out of
+    # the entire app (including the VidFast/VOD path that doesn't need
+    # IPTV at all). Auto-import + cache hydrate are cheap and safe to
+    # run when IPTV is disabled — settings.profiles falls back to a
+    # synthetic "default" profile, which the auto-importer seeds into
+    # the DB so the picker has something to show. Reconciliation IS
+    # gated on iptv_enabled because nulling account_ids only makes
+    # sense when env actually defines the live account set; with IPTV
+    # off we'd nuke perfectly valid pinnings.
+    await profiles_db.init_engine()
+    await _run_profiles_migrations()
+    async with profiles_db.session_factory()() as session:
+        await profiles_auto_import.auto_import_legacy_env(session)
+        if settings.iptv_enabled:
+            await profiles_reconciliation.reconcile_accounts(session)
+        row_count = await profiles_cache.refresh_from_db(session)
+        await session.commit()
+        log.info("profiles_cache_hydrated", count=row_count)
+
+    if settings.iptv_enabled:
+        await iptv_slot.start_reaper()
+        await iptv_epg_watcher.start()
+    try:
+        yield
+    finally:
+        await close_clients()
+        await browser_pool.shutdown()
+        await iptv_epg_watcher.stop()
+        await iptv_slot.stop_reaper()
+        await iptv_client.close_metadata_client()
+        await iptv_stream_proxy.close_stream_clients()
+        await iptv_prober.close_client()
+        await profiles_db.shutdown_engine()
+        log.info("app_shutdown")
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title="TeleFlix Scraper",
+        description=(
+            "Resolves a movie or series title (+ season/episode for TV) to an embeddable "
+            "VidFast.pro URL. See docs/scraper-spec.md for the full contract."
+        ),
+        version=__version__,
+        lifespan=lifespan,
+        openapi_tags=[
+            {"name": "resolve", "description": "Title → stream URL resolution."},
+            {"name": "health", "description": "Liveness, readiness, version."},
+            {"name": "iptv", "description": "IPTV (Live TV / VOD / Series / EPG) — Xtream provider."},
+        ],
+    )
+
+    # add_middleware PREPENDS, so the LAST add wins outermost. CORS must be
+    # outermost — otherwise the rate-limit middleware's 429 short-circuit goes
+    # back to the client without Access-Control-Allow-Origin and the WebView
+    # logs `Access to fetch ... blocked by CORS policy`. Register order below
+    # is therefore inner→outer: RequestId, rate-limit, then CORS last.
+    app.add_middleware(RequestIdMiddleware)
+
+    # Rate limiter mounts unconditionally — protects /profiles too, and
+    # the per-resource bucket keys are inert when their target paths
+    # aren't routed (no metering = no token consumed = no harm).
+    register_rate_limit(app)
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_allowed_origins_list,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-Teleflix-Profile"],
+        expose_headers=["X-Request-ID", "X-IPTV-Session", "X-Teleflix-Profile"],
+        # Cache the preflight for 24h. Default Starlette is 600s; with
+        # custom headers triggering preflight on every fresh-tab cold
+        # cache, that's a measurable extra OPTIONS round-trip per minute
+        # per session. 24h is the chrome-enforced upper cap.
+        max_age=86_400,
+    )
+
+    register_error_handlers(app)
+
+    app.include_router(resolve.router)
+    app.include_router(health.router)
+    app.include_router(stream_proxy.router)
+    # Profile + accounts routes mount unconditionally so the frontend
+    # gate has a working /profiles endpoint regardless of IPTV state.
+    # The wizard's account dropdown uses the legacy single-account
+    # fallback when IPTV_ACCOUNTS is empty, so a 0-account state never
+    # actually surfaces — settings.accounts always returns ≥1 entry.
+    app.include_router(profiles_router.router)
+    app.include_router(profiles_router.accounts_router)
+    if settings.iptv_enabled:
+        app.include_router(iptv.router)
+        app.include_router(iptv_stream_proxy.router)
+        app.include_router(iptv_epg_api.router)
+
+    return app
+
+
+app = create_app()

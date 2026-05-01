@@ -1,0 +1,2375 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "TeleFlix Scraper",
+    "description": "Resolves a movie or series title (+ season/episode for TV) to an embeddable VidFast.pro URL. See docs/scraper-spec.md for the full contract.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/resolve": {
+      "post": {
+        "tags": [
+          "resolve"
+        ],
+        "summary": "Resolve a title to a VidFast.pro URL",
+        "description": "Resolves a movie or series (by free-text `title` OR canonical `tmdb_id`, plus optional season/episode) to:\n\n  - the iframe-embeddable VidFast page URL (`stream_url`), AND\n  - if `extract_stream=true`, the full list of distinct extracted server streams (`servers`), each with its own proxy m3u8. The frontend keeps the list and switches between servers client-side without additional backend calls.",
+        "operationId": "resolve_title",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolveResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Liveness probe",
+        "description": "Always returns 200 if the process is up. No external deps.",
+        "operationId": "liveness",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Readiness probe",
+        "description": "Checks cache (Redis or memory) and VidFast reachability.",
+        "operationId": "readiness",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/version": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Build metadata",
+        "operationId": "get_version",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/auth": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "Provider auth + subscription state",
+        "description": "Returns user_info (status, max_connections, active_cons, exp_date, etc.) and server_info (timezone, server_protocol, etc.). Cached 5 minutes; the slot lock uses this to detect the user's other devices holding the connection.",
+        "operationId": "iptv_auth",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/categories": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "IPTV categories by type",
+        "description": "Returns the provider's category list for the requested type. Cached 1 hour. Live = 796 categories on the probed provider; UI must filter/group rather than ship the whole list flat.",
+        "operationId": "iptv_categories",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "live",
+                "vod",
+                "series"
+              ],
+              "type": "string",
+              "description": "Catalogue subset",
+              "title": "Type"
+            },
+            "description": "Catalogue subset"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Category"
+                  },
+                  "title": "Response Iptv Categories"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/live": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "Live channels in a category",
+        "description": "Returns the channel list for ``category_id``. Always require a category \u2014 the unscoped call returns 18MB / 7s on the probed provider. Cached 30 minutes.",
+        "operationId": "iptv_live_streams",
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Provider category id",
+              "title": "Category Id"
+            },
+            "description": "Provider category id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LiveChannel"
+                  },
+                  "title": "Response Iptv Live Streams"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/featured": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "Curated featured channels for the home page",
+        "description": "Backend-curated subset for the FeaturedLiveRow on the home page (\u00a76.6.2.B). v1 default: top channels from cat 151 (LAT| MEXICO) + cat 152 (LAT| ARGENTINA). Frontend merges with localStorage recents client-side.",
+        "operationId": "iptv_featured",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 40,
+              "minimum": 1,
+              "default": 12,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LiveChannel"
+                  },
+                  "title": "Response Iptv Featured"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/status": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "Pre-click availability for a batch of channels",
+        "description": "Returns ``{stream_id: {status: 'live'|'down'|'unknown', checked_at}}``. Status is derived from a slot-free probe of the upstream auth host:\n\n* **live**: auth host returned 302 \u2192 channel redirects to a CDN.\n* **down**: auth host returned 200 with a placeholder feed.\n* **unknown**: probe timed out, was throttled, or hit an unexpected status.\n\nConcurrency is capped server-side so a single rail mount probing 200 ids won't 503 the upstream nginx. Per-id results are cached 30 min. Pass up to 500 ids per call (comma-separated).",
+        "operationId": "iptv_status",
+        "parameters": [
+          {
+            "name": "stream_ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated stream ids.",
+              "title": "Stream Ids"
+            },
+            "description": "Comma-separated stream ids."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Iptv Status"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/image-proxy": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "Proxy a provider stream_icon URL",
+        "description": "Provider stream_icon URLs are plain HTTP and would mixed-content-block on an HTTPS frontend. This endpoint fetches them server-side, gated by a host allowlist (SSRF defense), 1MB size cap, and 7-day cache. See \u00a75.4.4.",
+        "operationId": "iptv_image_proxy",
+        "parameters": [
+          {
+            "name": "u",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "base64url(upstream_url)",
+              "title": "U"
+            },
+            "description": "base64url(upstream_url)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "image/*": {}
+            }
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "502": {
+            "description": "Bad Gateway"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/stream/live/{stream_id}.m3u8": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "Open a live IPTV session and return the rewritten HLS playlist",
+        "description": "Acquires the single-slot lock (raises 409 IPTV_SLOT_BUSY if held), follows the provider's 302 to its CDN host, captures the per-request signed token, rewrites segment URLs to flow through this proxy, and returns the playlist with Cache-Control: no-store. The frontend's hls.js takes it from here.",
+        "operationId": "iptv_stream_live_m3u8",
+        "parameters": [
+          {
+            "name": "stream_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Stream Id"
+            }
+          },
+          {
+            "name": "X-Teleflix-Profile",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Teleflix-Profile"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/vnd.apple.mpegurl": {}
+            }
+          },
+          "409": {
+            "description": "Slot busy (local or upstream)"
+          },
+          "502": {
+            "description": "Upstream provider error"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/stream/release/{session_id}": {
+      "post": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "Release the slot held by `session_id` (idempotent)",
+        "description": "Called by the frontend's <IptvPlayer> on unmount via navigator.sendBeacon. Without this, channel-switching gives 409 for ~5min until the idle reaper fires. Returns 204 whether or not the session existed.",
+        "operationId": "iptv_stream_release",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "X-Teleflix-Profile",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Teleflix-Profile"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/stream/refresh/{session_id}": {
+      "post": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "Re-mint the upstream signed token for an existing session",
+        "description": "Player calls this on hls.js manifestLoadError or mpegts IO_ERROR (token expiry). Performs a fresh redirect-follow against the same stream_id and swaps the cached session entry. Does NOT acquire a new slot \u2014 the session still owns the existing one.",
+        "operationId": "iptv_stream_refresh",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "X-Teleflix-Profile",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Teleflix-Profile"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/vnd.apple.mpegurl": {}
+            }
+          },
+          "410": {
+            "description": "Session unknown / expired \u2014 re-acquire via /stream/live"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/probe/{stream_id}": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "Pre-click availability for a single channel",
+        "description": "Convenience wrapper around `/iptv/status` for one stream id. Slot-free 302-only probe; see `/iptv/status` for response shape.",
+        "operationId": "iptv_probe",
+        "parameters": [
+          {
+            "name": "stream_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Stream Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Iptv Probe"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/epg/now": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "Now-playing programme on a live channel",
+        "operationId": "iptv_epg_now",
+        "parameters": [
+          {
+            "name": "stream_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Stream Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NowEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/epg/now-next": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "Now + next N programmes on a live channel",
+        "operationId": "iptv_epg_now_next",
+        "parameters": [
+          {
+            "name": "stream_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Stream Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 24,
+              "minimum": 1,
+              "default": 4,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/epg/schedule": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "Programmes within the next N hours on a live channel",
+        "operationId": "iptv_epg_schedule",
+        "parameters": [
+          {
+            "name": "stream_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Stream Id"
+            }
+          },
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 168,
+              "minimum": 1,
+              "default": 24,
+              "title": "Hours"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/epg/health": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "EPG dataset summary",
+        "operationId": "iptv_epg_health",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EpgHealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/epg/imports": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "List previous XMLTV imports",
+        "operationId": "iptv_epg_imports",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ImportRow"
+                  },
+                  "type": "array",
+                  "title": "Response Iptv Epg Imports"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/epg/import": {
+      "post": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "Upload an XMLTV file (multipart). Writes to import dir, parses synchronously.",
+        "operationId": "iptv_epg_import_upload",
+        "parameters": [
+          {
+            "name": "X-TeleFlix-Admin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Teleflix-Admin"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_iptv_epg_import_upload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/epg/reimport": {
+      "post": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "Re-run import on an existing source file (force, ignores SHA cache)",
+        "operationId": "iptv_epg_reimport",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "X-TeleFlix-Admin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Teleflix-Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/iptv/epg/imports/{source_file}": {
+      "delete": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "Remove an imported file's contributions (rare op; rebuilds match table)",
+        "operationId": "iptv_epg_delete_import",
+        "parameters": [
+          {
+            "name": "source_file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source File"
+            }
+          },
+          {
+            "name": "X-TeleFlix-Admin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Teleflix-Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Iptv Epg Delete Import"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profiles": {
+      "get": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "List all profiles, most-recently-used first",
+        "operationId": "profiles_list",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProfileResponse"
+                  },
+                  "type": "array",
+                  "title": "Response Profiles List"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "Create a new profile",
+        "operationId": "profiles_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profiles/{profile_id}": {
+      "patch": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "Update profile fields (partial)",
+        "operationId": "profiles_update",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "Delete a profile",
+        "operationId": "profiles_delete",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profiles/{profile_id}/touch": {
+      "post": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "Bump last_used_at for the picker's recency ordering",
+        "operationId": "profiles_touch",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/public": {
+      "get": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "List configured Xtream accounts (id + label only \u2014 credentials stripped)",
+        "operationId": "accounts_public_list",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublicAccount"
+                  },
+                  "type": "array",
+                  "title": "Response Accounts Public List"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AuthInfo": {
+        "properties": {
+          "user_info": {
+            "$ref": "#/components/schemas/AuthUserInfo"
+          },
+          "server_info": {
+            "$ref": "#/components/schemas/AuthServerInfo"
+          }
+        },
+        "type": "object",
+        "title": "AuthInfo"
+      },
+      "AuthServerInfo": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "default": ""
+          },
+          "port": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Port"
+          },
+          "https_port": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Https Port"
+          },
+          "server_protocol": {
+            "type": "string",
+            "title": "Server Protocol",
+            "default": "http"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone",
+            "default": "UTC"
+          }
+        },
+        "type": "object",
+        "title": "AuthServerInfo"
+      },
+      "AuthUserInfo": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": ""
+          },
+          "exp_date": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exp Date"
+          },
+          "is_trial": {
+            "type": "integer",
+            "title": "Is Trial",
+            "default": 0
+          },
+          "active_cons": {
+            "type": "integer",
+            "title": "Active Cons",
+            "default": 0
+          },
+          "max_connections": {
+            "type": "integer",
+            "title": "Max Connections",
+            "default": 1
+          },
+          "allowed_output_formats": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Allowed Output Formats"
+          }
+        },
+        "type": "object",
+        "title": "AuthUserInfo"
+      },
+      "Body_iptv_epg_import_upload": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_iptv_epg_import_upload"
+      },
+      "Category": {
+        "properties": {
+          "category_id": {
+            "type": "string",
+            "title": "Category Id"
+          },
+          "category_name": {
+            "type": "string",
+            "title": "Category Name"
+          },
+          "parent_id": {
+            "type": "integer",
+            "title": "Parent Id",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_id",
+          "category_name"
+        ],
+        "title": "Category"
+      },
+      "EpgHealthResponse": {
+        "properties": {
+          "last_imported_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Imported At"
+          },
+          "channels": {
+            "type": "integer",
+            "title": "Channels"
+          },
+          "programs": {
+            "type": "integer",
+            "title": "Programs"
+          },
+          "matched_channels": {
+            "type": "integer",
+            "title": "Matched Channels"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
+          }
+        },
+        "type": "object",
+        "required": [
+          "last_imported_at",
+          "channels",
+          "programs",
+          "matched_channels",
+          "stale"
+        ],
+        "title": "EpgHealthResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          }
+        },
+        "type": "object",
+        "title": "HealthResponse"
+      },
+      "ImportRow": {
+        "properties": {
+          "source_file": {
+            "type": "string",
+            "title": "Source File"
+          },
+          "imported_at": {
+            "type": "integer",
+            "title": "Imported At"
+          },
+          "channels_added": {
+            "type": "integer",
+            "title": "Channels Added"
+          },
+          "programs_added": {
+            "type": "integer",
+            "title": "Programs Added"
+          },
+          "parse_duration_ms": {
+            "type": "integer",
+            "title": "Parse Duration Ms"
+          },
+          "ok": {
+            "type": "integer",
+            "title": "Ok"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_file",
+          "imported_at",
+          "channels_added",
+          "programs_added",
+          "parse_duration_ms",
+          "ok"
+        ],
+        "title": "ImportRow"
+      },
+      "ImportSummary": {
+        "properties": {
+          "source_file": {
+            "type": "string",
+            "title": "Source File"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "channels_added": {
+            "type": "integer",
+            "title": "Channels Added",
+            "default": 0
+          },
+          "programs_added": {
+            "type": "integer",
+            "title": "Programs Added",
+            "default": 0
+          },
+          "parse_duration_ms": {
+            "type": "integer",
+            "title": "Parse Duration Ms",
+            "default": 0
+          },
+          "skipped": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_file",
+          "ok"
+        ],
+        "title": "ImportSummary"
+      },
+      "ListEnvelope": {
+        "properties": {
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Program"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "stale"
+        ],
+        "title": "ListEnvelope"
+      },
+      "LiveChannel": {
+        "properties": {
+          "stream_id": {
+            "type": "integer",
+            "title": "Stream Id"
+          },
+          "num": {
+            "type": "integer",
+            "title": "Num",
+            "default": 0
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "stream_type": {
+            "type": "string",
+            "title": "Stream Type",
+            "default": "live"
+          },
+          "stream_icon": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stream Icon"
+          },
+          "epg_channel_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epg Channel Id"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "category_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Category Ids"
+          },
+          "is_adult": {
+            "type": "integer",
+            "title": "Is Adult",
+            "default": 0
+          },
+          "tv_archive": {
+            "type": "integer",
+            "title": "Tv Archive",
+            "default": 0
+          },
+          "tv_archive_duration": {
+            "type": "integer",
+            "title": "Tv Archive Duration",
+            "default": 0
+          },
+          "custom_sid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Sid"
+          },
+          "added": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added"
+          },
+          "direct_source": {
+            "type": "string",
+            "title": "Direct Source",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "stream_id",
+          "name"
+        ],
+        "title": "LiveChannel"
+      },
+      "NowEnvelope": {
+        "properties": {
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Program"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "stale",
+          "data"
+        ],
+        "title": "NowEnvelope"
+      },
+      "ProfileCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 3,
+            "title": "Name"
+          },
+          "account_id": {
+            "type": "string",
+            "title": "Account Id"
+          },
+          "avatar_color": {
+            "type": "string",
+            "enum": [
+              "red",
+              "orange",
+              "amber",
+              "emerald",
+              "cyan",
+              "blue",
+              "violet",
+              "rose"
+            ],
+            "title": "Avatar Color"
+          },
+          "preferred_height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  720,
+                  1080,
+                  2160
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Height"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "account_id",
+          "avatar_color"
+        ],
+        "title": "ProfileCreate"
+      },
+      "ProfileResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "avatar_color": {
+            "type": "string",
+            "enum": [
+              "red",
+              "orange",
+              "amber",
+              "emerald",
+              "cyan",
+              "blue",
+              "violet",
+              "rose"
+            ],
+            "title": "Avatar Color"
+          },
+          "preferred_height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  720,
+                  1080,
+                  2160
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Height"
+          },
+          "created_at": {
+            "type": "integer",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "type": "integer",
+            "title": "Last Used At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "account_id",
+          "avatar_color",
+          "preferred_height",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "ProfileResponse"
+      },
+      "ProfileUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 30,
+                "minLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "avatar_color": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "red",
+                  "orange",
+                  "amber",
+                  "emerald",
+                  "cyan",
+                  "blue",
+                  "violet",
+                  "rose"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Color"
+          },
+          "preferred_height": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  720,
+                  1080,
+                  2160
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Height"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ProfileUpdate"
+      },
+      "Program": {
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "title": "Channel Id"
+          },
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          },
+          "stop": {
+            "type": "integer",
+            "title": "Stop"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "sub_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sub Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "episode_num": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode Num"
+          },
+          "icon_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Icon Url"
+          },
+          "is_new": {
+            "type": "integer",
+            "title": "Is New",
+            "default": 0
+          },
+          "is_live": {
+            "type": "integer",
+            "title": "Is Live",
+            "default": 0
+          },
+          "is_premiere": {
+            "type": "integer",
+            "title": "Is Premiere",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel_id",
+          "start",
+          "stop",
+          "title"
+        ],
+        "title": "Program"
+      },
+      "PublicAccount": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "PublicAccount",
+        "description": "Credentials-stripped projection of ``app.iptv.accounts.Account``.\n\nType-system-enforced safety: the wizard's account dropdown calls\n``GET /accounts/public`` and gets EXACTLY ``{id, label}[]`` back \u2014\nno path to a credential leak through the OpenAPI surface."
+      },
+      "ReadinessCheck": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok"
+        ],
+        "title": "ReadinessCheck"
+      },
+      "ReadinessResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "not_ready"
+            ],
+            "title": "Status"
+          },
+          "checks": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ReadinessCheck"
+            },
+            "type": "object",
+            "title": "Checks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "checks"
+        ],
+        "title": "ReadinessResponse"
+      },
+      "ResolveRequest": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Free-text movie or series title. Either `title` or `tmdb_id` must be provided. When both are present, `tmdb_id` wins (skips the TMDB search step).",
+            "examples": [
+              "Brooklyn Nine-Nine",
+              "Inception"
+            ]
+          },
+          "tmdb_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tmdb Id",
+            "description": "TMDB identifier. When provided, the resolver fetches metadata directly and skips the title search \u2014 faster and avoids ambiguous-title errors."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "movie",
+              "series"
+            ],
+            "title": "Type",
+            "description": "Content kind."
+          },
+          "season": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season",
+            "description": "Season number; required when type='series'."
+          },
+          "episode": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode",
+            "description": "Episode number; required when type='series'."
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100.0,
+                "minimum": 1888.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year",
+            "description": "Release year hint for disambiguation."
+          },
+          "extract_stream": {
+            "type": "boolean",
+            "title": "Extract Stream",
+            "description": "When true, the backend launches a real browser to extract the underlying HLS playlist URL (m3u8) from VidFast and returns it alongside the iframe URL. The frontend can play the m3u8 directly with hls.js \u2014 no VidFast UI, no ads. Adds 5-15s on cache miss. See docs/phase4-spec.md.",
+            "default": false
+          },
+          "bypass_cache": {
+            "type": "boolean",
+            "title": "Bypass Cache",
+            "description": "Force a fresh resolve, ignoring cached response and any cached m3u8. Use when playback breaks (token expired, segment 403, source went stale).",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "ResolveRequest"
+      },
+      "ResolveResponse": {
+        "properties": {
+          "stream_url": {
+            "type": "string",
+            "title": "Stream Url",
+            "description": "Embeddable VidFast.pro URL. Frontend renders this in an <iframe>."
+          },
+          "imdb_id": {
+            "type": "string",
+            "pattern": "^tt\\d{7,9}$",
+            "title": "Imdb Id",
+            "description": "IMDB identifier, e.g. 'tt1375666'."
+          },
+          "tmdb_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Tmdb Id",
+            "description": "TMDB identifier \u2014 the key VidFast actually uses to construct URLs."
+          },
+          "canonical_title": {
+            "type": "string",
+            "title": "Canonical Title",
+            "description": "Resolved title from TMDB."
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year",
+            "description": "Resolved release / first-air year, if known."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "movie",
+              "series"
+            ],
+            "title": "Type"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season"
+          },
+          "episode": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episode"
+          },
+          "source": {
+            "type": "string",
+            "const": "vidfast.pro",
+            "title": "Source",
+            "description": "The third-party source that hosts the player.",
+            "default": "vidfast.pro"
+          },
+          "stream_kind": {
+            "type": "string",
+            "enum": [
+              "iframe",
+              "hls"
+            ],
+            "title": "Stream Kind",
+            "description": "How `stream_url` should be played. 'iframe' = embed the page (default, VidFast UI + their ads). 'hls' = play `m3u8` directly with hls.js (ad-free, available only when `extract_stream=true` was sent).",
+            "default": "iframe"
+          },
+          "m3u8": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M3U8",
+            "description": "Convenience: the first (default) server's m3u8 URL. The same value is the first item's `m3u8_url` in `servers`. Populated when `stream_kind == 'hls'`."
+          },
+          "servers": {
+            "items": {
+              "$ref": "#/components/schemas/ServerInfo"
+            },
+            "type": "array",
+            "title": "Servers",
+            "description": "All distinct extracted streams for this title. Each carries its own proxy URL and can be played by hls.js. The frontend keeps the full list and switches between them in-place \u2014 no additional backend calls needed."
+          },
+          "resolved_at": {
+            "type": "string",
+            "title": "Resolved At",
+            "description": "ISO-8601 UTC timestamp of when this resolution was computed."
+          },
+          "ttl_seconds": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Ttl Seconds",
+            "description": "How long the client may safely cache this URL."
+          }
+        },
+        "type": "object",
+        "required": [
+          "stream_url",
+          "imdb_id",
+          "tmdb_id",
+          "canonical_title",
+          "type",
+          "resolved_at",
+          "ttl_seconds"
+        ],
+        "title": "ResolveResponse"
+      },
+      "ServerInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "VidFast's internal name (e.g. 'vEdge', 'vFast', 'Max')."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "UI-friendly label (e.g. 'Standard', '4K', 'Alternative')."
+          },
+          "m3u8_url": {
+            "type": "string",
+            "title": "M3U8 Url",
+            "description": "Proxy URL to feed hls.js."
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default",
+            "default": false
+          },
+          "is_4k": {
+            "type": "boolean",
+            "title": "Is 4K",
+            "default": false
+          },
+          "audio": {
+            "type": "string",
+            "title": "Audio",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "label",
+          "m3u8_url"
+        ],
+        "title": "ServerInfo",
+        "description": "One distinct VidFast server stream. Each carries its own playable proxy URL \u2014\nthe frontend keeps the full list and switches between them client-side."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VersionResponse": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "git_sha": {
+            "type": "string",
+            "title": "Git Sha"
+          },
+          "environment": {
+            "type": "string",
+            "title": "Environment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "git_sha",
+          "environment"
+        ],
+        "title": "VersionResponse"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "resolve",
+      "description": "Title \u2192 stream URL resolution."
+    },
+    {
+      "name": "health",
+      "description": "Liveness, readiness, version."
+    },
+    {
+      "name": "iptv",
+      "description": "IPTV (Live TV / VOD / Series / EPG) \u2014 Xtream provider."
+    }
+  ]
+}
