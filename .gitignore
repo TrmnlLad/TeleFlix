@@ -73,3 +73,6 @@ Thumbs.db
 # Logs
 *.log
 logs/
+
+# Local prompt drafts (owner workflow)
+*_PROMPT.md

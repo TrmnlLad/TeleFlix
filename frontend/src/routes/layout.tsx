@@ -105,7 +105,14 @@ export function Layout(): ReactNode {
           until a scroll event re-triggers paint. Solid bg is visually
           ~identical against our dark page bg, costs nothing, and
           eliminates the entire class of zoom-paint bugs on iOS. */}
-      <header className="sticky top-0 z-[60] border-b border-bg-3 bg-bg transform-gpu">
+      {/* safe-pt pushes the inner h-14 row down by env(safe-area-inset-top)
+          so the iPhone status bar (time, signal, battery) doesn't overlap
+          the nav content in iOS standalone PWA mode. The header's bg-bg
+          extends edge-to-edge AND under the translucent status bar (per
+          `apple-mobile-web-app-status-bar-style: black-translucent` in
+          index.html). On non-notched devices and desktop browsers,
+          env(safe-area-inset-top) resolves to 0 — no visual change. */}
+      <header className="sticky top-0 z-[60] border-b border-bg-3 bg-bg transform-gpu safe-pt">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 safe-px-3 sm:safe-px-4 md:gap-8 md:safe-px-6">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button

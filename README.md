@@ -264,6 +264,24 @@ sudo ufw allow 5173/tcp
 
 From a phone or laptop on the same Wi-Fi: `http://192.168.1.10:5173`.
 
+## Installing as a PWA on iPhone (optional)
+
+If you don't want to deal with the Android APK or you're on iOS, you can install TeleFlix as a Progressive Web App from your phone's browser. It launches without Safari chrome, has its own home-screen icon, and respects the iPhone safe-area inset (status bar + Dynamic Island don't overlap the nav).
+
+**One-time:**
+
+1. Make sure the backend is running and the frontend is reachable on your LAN — i.e. `make dev` going on the host machine, and you can hit `http://<host-lan-ip>:5173` from the phone's Wi-Fi.
+2. On the iPhone, open **Safari** (must be Safari, not Chrome — only Safari supports Add to Home Screen on iOS).
+3. Browse to `http://<host-lan-ip>:5173`.
+4. Tap the **Share** button (square with the up arrow), scroll down, tap **Add to Home Screen**.
+5. Confirm. The TeleFlix icon appears on your home screen.
+
+Tap the icon. The app launches full-bleed: no URL bar, no Safari tabs, no status-bar bleed-through. Pull down with two fingers to reveal Safari's swipe-down sheet if you need to copy the URL out.
+
+This works the same on Android Chrome (look for "Install app" or the install icon in the address bar). On desktop Chrome / Edge there's an install button in the URL bar too.
+
+**No service worker, no offline mode.** This is a "Tier 1" install — the app still requires the backend to be reachable on your LAN to do anything. If you walk out of Wi-Fi range, it stops working until you're back. That's deliberate; full offline mode would need a service worker, more wiring, and gives nothing useful for a media app whose content is on your home network anyway.
+
 ## Building the Android APK (optional)
 
 For Android TV / Android phone use. Requires Java 21 and the Android SDK command-line tools.
