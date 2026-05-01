@@ -341,7 +341,16 @@ sudo systemctl restart teleflix teleflix-web
 ## Troubleshooting
 
 **Profile picker won't load / I see a network error on first page load.**
-Your frontend can't reach the backend. Check `VITE_API_BASE` in `frontend/.env` is the right URL, and that you can `curl http://localhost:8001/healthz` from the same machine.
+Your frontend can't reach the backend. Check `VITE_API_BASE` in `frontend/.env` is the right URL, and that you can `curl http://localhost:8001/healthz` from the same machine. **Diagnostic shortcut:** if you're hitting it from a phone on the LAN, open `http://<host-lan-ip>:8001/healthz` directly in the phone's browser. If it returns `{"status":"ok"}`, the backend is reachable and the issue is inside the page (CORS or `VITE_API_BASE`). If it hangs or errors, the issue is below the page (firewall, Wi-Fi isolation, backend not bound to 0.0.0.0).
+
+**Phone or TV can't reach the LAN URL at all (page never loads, even though it works on the Mac).**
+Three usual suspects:
+1. **macOS Application Firewall** is blocking `node` and/or `python3` from accepting incoming connections. Open **System Settings → Network → Firewall → Options** and either turn Stealth Mode off, or explicitly allow `node` and `python3.12` to receive incoming connections. (Linux servers: `sudo ufw allow 8001/tcp` and `sudo ufw allow 5173/tcp`, or whatever firewall you run.)
+2. **Router AP/client isolation** — many routers, especially on a "guest" SSID, prevent devices on the same Wi-Fi from talking to each other. Make sure the phone is on the **same SSID** as the host machine (not a separate guest network), and check your router admin for an "AP isolation" / "client isolation" setting and turn it OFF for your main SSID.
+3. The host machine isn't bound to `0.0.0.0`. The backend already binds via `--host 0.0.0.0` in the Makefile, and Vite via `host: "0.0.0.0"` in `vite.config.ts` — both are correct out of the box. If you've changed those, restore them.
+
+**The Mac (or laptop) running the backend goes to sleep and the app stops mid-show.**
+You're running on a laptop that sleeps when the lid closes. Two fixes: (a) keep it awake while you watch — macOS: `caffeinate -d &` in a terminal, or System Settings → Battery → Options → Prevent automatic sleeping when display is off; Linux: `systemd-inhibit --what=idle:sleep:shutdown sleep infinity` or set `HandleLidSwitch=ignore` in `/etc/systemd/logind.conf`. (b) Move the deployment to an always-on machine — a Pi, mini-PC, or any spare box. The [Pi deploy section](#deploying-on-a-home-server-pi-4-mini-pc-anything-linux) covers this and is what most people end up doing once they've used the app a few times.
 
 **Live TV channels don't load (works for movies though).**
 IPTV isn't enabled or the credentials are wrong. Check `IPTV_ENABLED=true`, `IPTV_HOSTS=…`, and that the username/password log into your provider's normal portal too. The backend logs (`journalctl -u teleflix -f`) will tell you specifically what failed.
