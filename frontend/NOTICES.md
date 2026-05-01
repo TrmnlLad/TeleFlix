@@ -11,7 +11,7 @@ The following files in this repository are derived from Seerr. Where listed, fil
 been modified — unrelated dependencies (auth, i18n, request workflow, server APIs) were
 removed and the data layer was rewritten to point at TeleFlix's own backend and TMDB.
 
-| FlixPop file | Seerr source |
+| TeleFlix file | Seerr source |
 |---|---|
 | `tailwind.config.ts` | `tailwind.config.js` (theme tokens only) |
 | `src/components/loading-spinner.tsx` | `src/components/Common/LoadingSpinner/index.tsx` |
