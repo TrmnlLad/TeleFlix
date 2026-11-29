@@ -55,7 +55,8 @@ try:
         Plan,
         SourceInput,
         build_command,
-        file_source,
+        looped_file_source,
+        write_loop_list,
     )
     from app.transcode.gpu import GpuSampler
     from app.transcode.progress import ProgressParser
@@ -73,7 +74,8 @@ except ImportError:  # run as a plain script
         Plan,
         SourceInput,
         build_command,
-        file_source,
+        looped_file_source,
+        write_loop_list,
     )
     from gpu import GpuSampler  # type: ignore[no-redef]
     from progress import ProgressParser  # type: ignore[no-redef]
@@ -84,6 +86,9 @@ except ImportError:  # pragma: no cover
     sys.exit("The benchmark needs psutil: pip install psutil")
 
 REALTIME_THRESHOLD = 0.97
+#: How many times the 20 s source repeats in the loop playlist: 2 h, far past
+#: the longest run (the uncapped test at several hundred fps).
+LOOP_REPEATS = 360
 SESSION_LIMIT_MARKERS = (
     "OpenEncodeSessionEx failed",
     "No capable devices found",
@@ -229,8 +234,14 @@ class Bench:
             (out / r.name).mkdir(exist_ok=True)
         return Job(build_command(self.ffmpeg, self.plan(st, source, out)), out)
 
+    def _loop_list(self, src: Path) -> Path:
+        dest = self.work / "loop.ffconcat"
+        if not dest.is_file():
+            write_loop_list(str(src.resolve()), dest, LOOP_REPEATS)
+        return dest
+
     def uncapped_fps(self, st: EncoderStatus, src: Path) -> float | None:
-        source = SourceInput(args=("-stream_loop", "-1", "-i", str(src)), live=True)
+        source = looped_file_source(self._loop_list(src))
         job = self._launch(st, source, f"{st.name}-uncapped")
         time.sleep(self.args.warmup)
         f0, t0 = job.parser.current.frame, time.monotonic()
@@ -241,7 +252,7 @@ class Bench:
         return round((f1 - f0) / (t1 - t0), 1) if alive and f1 > f0 else None
 
     def run_step(self, st: EncoderStatus, src: Path, n: int) -> Step:
-        source = file_source(str(src), loop=True, realtime=True)
+        source = looped_file_source(self._loop_list(src), realtime=True)
         jobs = [self._launch(st, source, f"{st.name}-{n}-{i}") for i in range(n)]
         try:
             time.sleep(self.args.warmup)

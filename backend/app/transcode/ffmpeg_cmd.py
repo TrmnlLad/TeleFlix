@@ -125,6 +125,31 @@ def file_source(path: str, *, loop: bool = False, realtime: bool = False) -> Sou
     return SourceInput(args=(*pace, *looping, "-i", path), live=loop or realtime)
 
 
+def write_loop_list(path: str, dest: Path, repeats: int) -> Path:
+    """An ffconcat list that plays `path` `repeats` times in a row.
+
+    Looping a file with `-stream_loop` makes ffmpeg flush the decoder at the
+    wrap. With NVDEC (`-hwaccel cuda -hwaccel_output_format cuda`) the decoder
+    then hands out a new CUDA frames context, ffmpeg reconfigures the filter
+    graph ("hwaccel changed") and, on Linux (Docker/WSL2 at least, ffmpeg 7.1
+    and 8.1), fails with "Error reinitializing filters" (ENOSYS), killing the
+    zero-copy pipeline at the first loop. The concat demuxer keeps one decoder
+    across the joins, so the frames context, and the graph, survive.
+    """
+    quoted = "'" + path.replace("'", "'\\''") + "'"
+    dest.write_text("ffconcat version 1.0\n" + f"file {quoted}\n" * repeats)
+    return dest
+
+
+def looped_file_source(concat_list: Path, *, realtime: bool = False) -> SourceInput:
+    """Reads a `write_loop_list` playlist: an endlessly repeating file for all
+    practical purposes, without `-stream_loop` (see there)."""
+    pace = ("-re",) if realtime else ()
+    return SourceInput(
+        args=(*pace, "-f", "concat", "-safe", "0", "-i", str(concat_list)), live=True
+    )
+
+
 @dataclass(frozen=True)
 class Plan:
     """Everything needed to launch one transcode."""
