@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
@@ -14,11 +15,20 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.cache.factory import reset_cache, set_cache
-from app.cache.memory import MemoryCache
-from app.config import reset_settings_cache
-from app.http.client import close_clients, reset_clients_for_tests
-from app.profiles.models import Base as ProfilesBase
+# The IPTV slot code uses 0.0 as "never happened" for monotonic timestamps,
+# which reads as "long ago" only once the machine has been up for a while.
+# CI runners boot minutes before the tests run, so a few stale-age and
+# backoff tests failed there and passed on the long-running server. Shift the
+# clock the tests see so they never depend on the host's uptime. Done before
+# any app import, so every module sees the same clock.
+_host_monotonic = time.monotonic
+time.monotonic = lambda: _host_monotonic() + 1_000_000.0  # type: ignore[assignment]
+
+from app.cache.factory import reset_cache, set_cache  # noqa: E402
+from app.cache.memory import MemoryCache  # noqa: E402
+from app.config import reset_settings_cache  # noqa: E402
+from app.http.client import close_clients, reset_clients_for_tests  # noqa: E402
+from app.profiles.models import Base as ProfilesBase  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
