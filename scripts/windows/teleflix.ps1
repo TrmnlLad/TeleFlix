@@ -31,6 +31,15 @@ function Ok($msg) { Say "  [ok]   $msg" 'Green' }
 function Bad($msg) { Say "  [fail] $msg" 'Red' }
 function Warn($msg) { Say "  [warn] $msg" 'Yellow' }
 
+# Windows PowerShell 5.1 turns every stderr line of a native command into an
+# error record once stderr is redirected (2>&1, 2>$null), and with 'Stop' that
+# aborts the script, e.g. on docker's "Unable to find image ... locally" while
+# it pulls. Run such commands with 'Continue' and judge them by $LASTEXITCODE.
+function Invoke-Native([scriptblock]$Block) {
+  $ErrorActionPreference = 'Continue'
+  & $Block
+}
+
 function Get-EnvValue([string]$key) {
   if (-not (Test-Path .env)) { return '' }
   $line = Get-Content .env | Where-Object { $_ -match "^$key=" } | Select-Object -First 1
@@ -83,7 +92,7 @@ function Doctor {
 
   if ($ready) {
     Say '  ...  testing GPU access from a container (first run downloads ~100 MB)'
-    docker run --rm --gpus all nvidia/cuda:12.6.3-base-ubuntu24.04 nvidia-smi --query-gpu=name --format=csv,noheader 2>&1 | Out-Null
+    Invoke-Native { docker run --rm --gpus all nvidia/cuda:12.6.3-base-ubuntu24.04 nvidia-smi --query-gpu=name --format=csv,noheader 2>&1 | Out-Null }
     if ($LASTEXITCODE -eq 0) { Ok 'Containers can see the GPU.' }
     else { Bad 'Containers cannot see the GPU: enable the WSL2 backend in Docker Desktop and update the driver.'; $ready = $false }
   }
@@ -94,10 +103,10 @@ function Doctor {
 
   $ips = @(Get-LanIPs)
   if ($ips) { Ok ("LAN address(es): " + ($ips -join ', ')) }
-  $running = docker compose ps --services --status running 2>$null
+  $running = Invoke-Native { docker compose ps --services --status running 2>$null }
   if ($running -match 'backend') {
     Say "`n  Encoders inside the running backend:" 'Cyan'
-    docker compose exec -T backend python -c "from app.transcode.capabilities import probe, find_ffmpeg; c=probe(find_ffmpeg()); [print('   ', ('OK  ' if e.working else '--  ') + e.name.ljust(18), 'zero-copy CUDA' if e.cuda_filters else '', (e.error or '')[:90]) for e in c.encoders if e.compiled]"
+    Invoke-Native { docker compose exec -T backend python -c "from app.transcode.capabilities import probe, find_ffmpeg; c=probe(find_ffmpeg()); [print('   ', ('OK  ' if e.working else '--  ') + e.name.ljust(18), 'zero-copy CUDA' if e.cuda_filters else '', (e.error or '')[:90]) for e in c.encoders if e.compiled]" }
   }
   if ($ready) { Say "`nReady. Next: .\scripts\windows\teleflix.ps1 up-gpu" 'Green' }
 }
