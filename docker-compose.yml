@@ -1,0 +1,97 @@
+# TeleFlix, local and self-contained.
+#
+#   cp .env.example .env            # add your TMDB token
+#   docker compose up -d --build    # → http://localhost:8080
+#
+# NVIDIA GPU (Linux, or Windows with Docker Desktop + WSL2):
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+# Lend this machine's GPU to another TeleFlix on the LAN:
+#   ... -f docker-compose.gpu.yml -f docker-compose.worker.yml up -d
+# Prometheus + Grafana (→ http://localhost:3000):
+#   docker compose --profile observability up -d
+#
+# Or use `make up`, `make up-gpu`, ... (Makefile) / scripts/windows/teleflix.ps1.
+
+name: teleflix
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  backend:
+    build:
+      context: ./backend
+      args:
+        WITH_BROWSER: ${TELEFLIX_WITH_BROWSER:-1}
+    image: teleflix-backend:local
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TMDB_API_KEY: ${TMDB_API_KEY:?Set TMDB_API_KEY in .env (copy .env.example)}
+      ENVIRONMENT: ${ENVIRONMENT:-prod}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      TRANSCODE_MEDIA_DIR: /media
+    volumes:
+      - teleflix-data:/data
+      - ${TELEFLIX_MEDIA_DIR:-./media}:/media:ro
+    tmpfs:
+      - /tmp/teleflix-transcode:size=2g,mode=1777
+    shm_size: 1gb # Chromium (extractors)
+    expose: ["8000"]
+    logging: *logging
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_TMDB_TOKEN: ${TMDB_API_KEY:?Set TMDB_API_KEY in .env (copy .env.example)}
+    image: teleflix-web:local
+    restart: unless-stopped
+    environment:
+      BACKEND_UPSTREAM: backend:8000
+      TRANSCODE_WORKER_TOKEN: ${TRANSCODE_WORKER_TOKEN:-}
+    ports:
+      - "${TELEFLIX_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    logging: *logging
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    expose: ["9090"]
+    logging: *logging
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:11.3.1
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-teleflix}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/teleflix.json
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    depends_on: [prometheus]
+    logging: *logging
+
+volumes:
+  teleflix-data:
+  prometheus-data:
+  grafana-data:

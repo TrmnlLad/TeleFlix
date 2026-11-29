@@ -45,7 +45,9 @@ class ProfileResponse(BaseModel):
 class ProfileCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(..., min_length=3, max_length=30)
-    account_id: str
+    # Optional: a fresh install without IPTV has no accounts to pin. The
+    # profile still works for movies and series; an account can be set later.
+    account_id: str | None = None
     avatar_color: AvatarColor
     preferred_height: PreferredHeight | None = None
 

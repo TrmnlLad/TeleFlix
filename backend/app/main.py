@@ -9,7 +9,7 @@ from __future__ import annotations
 # silently default to "off" even when set in .env.
 from dotenv import load_dotenv as _load_dotenv
 
-_load_dotenv()  # noqa: E402
+_load_dotenv()
 
 import asyncio  # noqa: E402
 from collections.abc import AsyncIterator  # noqa: E402
@@ -123,9 +123,20 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
     browser_reaper.kill_orphans(reason="startup")
 
+    if settings.transcode_enabled:
+        from app.transcode.manager import get_manager
+
+        await get_manager().start()
+
     try:
         yield
     finally:
+        if settings.transcode_enabled:
+            from app.transcode.manager import get_manager
+            from app.transcode.remote import close_worker
+
+            await get_manager().shutdown()
+            await close_worker()
         await close_clients()
         await browser_pool.shutdown()
         # nodriver pool — only spun up when TELEFLIX_USE_NODRIVER=1.
@@ -159,6 +170,7 @@ def create_app() -> FastAPI:
             {"name": "resolve", "description": "Title → stream URL resolution."},
             {"name": "health", "description": "Liveness, readiness, version."},
             {"name": "iptv", "description": "IPTV (Live TV / VOD / Series / EPG) — Xtream provider."},
+            {"name": "transcode", "description": "GPU Lab: live NVENC / CPU transcoding, telemetry, benchmark."},
         ],
     )
 
@@ -212,6 +224,13 @@ def create_app() -> FastAPI:
         app.include_router(iptv.router)
         app.include_router(iptv_stream_proxy.router)
         app.include_router(iptv_epg_api.router)
+    if settings.transcode_enabled:
+        from app.transcode import router as transcode_router
+        from app.transcode import telemetry
+
+        telemetry.register_collector()
+        app.include_router(transcode_router.router)
+        app.include_router(telemetry.metrics_router)
 
     return app
 

@@ -76,3 +76,43 @@ jobs:
 
       - name: Production build
         run: pnpm exec vite build
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TMDB_API_KEY: ci-placeholder-token-not-a-real-tmdb-key
+      TELEFLIX_WITH_BROWSER: "0"
+      TRANSCODE_WORKER_TOKEN: ci-worker-token
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compose files are valid (CPU, GPU, worker, observability)
+        run: |
+          docker compose config -q
+          docker compose -f docker-compose.yml -f docker-compose.gpu.yml config -q
+          docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.worker.yml config -q
+          docker compose --profile observability config -q
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build images
+        uses: docker/bake-action@v5
+        with:
+          files: docker-compose.yml
+          targets: backend,web
+          load: true
+          set: |
+            *.cache-from=type=gha
+            *.cache-to=type=gha,mode=max
+
+      - name: Start the stack (CPU)
+        run: docker compose up -d --no-build --wait --wait-timeout 180
+
+      - name: Smoke test, as a first-time user
+        run: ./scripts/docker-smoke.sh
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail=200

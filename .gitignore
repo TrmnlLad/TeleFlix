@@ -85,3 +85,8 @@ certs/
 .cache/
 .wrangler/
 *.log
+
+# Local media library for the GPU Lab (Docker)
+media/*
+!media/.gitkeep
+bench-results/

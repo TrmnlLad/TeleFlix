@@ -84,6 +84,293 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cuevana/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search the cuevana3 Spanish catalog */
+        get: operations["cuevana_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cuevana/trending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trending Spanish titles (cuevana3 tendencias) */
+        get: operations["cuevana_trending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cuevana/movies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Browse Spanish movies catalog (cuevana3 moviespage) */
+        get: operations["cuevana_movies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cuevana/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Browse Spanish series catalog (cuevana3 seriespage) */
+        get: operations["cuevana_series"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cuevana/title/{post_id}/episodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Episode list for a series (numbered by snum/enum) */
+        get: operations["cuevana_episodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cuevana/title/{post_id}/embed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Movie player embeds (use the per-episode endpoint for series)
+         * @description Returns provider embed URLs for a MOVIE. For movies cuevana returns doo.lat/fakeplayer.php wrappers that handle freshness + referer internally. For SERIES, the /player/{id} endpoint returns stale S01E01 URLs — callers MUST use /title/{id}/episode/{season}/{episode}/embed for series playback instead.
+         */
+        get: operations["cuevana_embed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cuevana/title/{post_id}/episode/{season}/{episode}/embed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Per-episode embeds for a series episode (live URLs)
+         * @description Hits cuevana's /episode/{post_id}/{season}/{episode} REST endpoint, which returns FRESH per-episode provider URLs. The series-level /player/{id} endpoint returns stale S01E01 URLs (often 404) — this is the only reliable path for series playback.
+         */
+        get: operations["cuevana_episode_embed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cuevana/title/{post_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ad-free playback — extracts a direct stream URL for a movie */
+        get: operations["cuevana_resolve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cuevana/title/{post_id}/episode/{season}/{episode}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ad-free playback — extracts a direct stream URL for a series episode */
+        get: operations["cuevana_episode_resolve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/repelisplus/embed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Iframe-player embeds from repelisplus (cuevana fallback) */
+        get: operations["repelisplus_embed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/repelisplus/episodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Complete season/episode index for a series (cuevana alternative)
+         * @description Alternative episode index for a series.
+         *
+         *     cuevana3's index is incomplete for some shows — "La familia P. Luche"
+         *     lists 11 episodes with large gaps there vs 81 complete here. The frontend
+         *     exposes both and lets the user choose, rather than silently picking one.
+         */
+        get: operations["repelisplus_episodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/repelisplus/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ad-free extraction from repelisplus (cuevana fallback) */
+        get: operations["repelisplus_resolve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List all profiles, most-recently-used first */
+        get: operations["profiles_list"];
+        put?: never;
+        /** Create a new profile */
+        post: operations["profiles_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiles/{profile_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a profile */
+        delete: operations["profiles_delete"];
+        options?: never;
+        head?: never;
+        /** Update profile fields (partial) */
+        patch: operations["profiles_update"];
+        trace?: never;
+    };
+    "/profiles/{profile_id}/touch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bump last_used_at for the picker's recency ordering */
+        post: operations["profiles_touch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List configured Xtream accounts (id + label only — credentials stripped) */
+        get: operations["accounts_public_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/iptv/auth": {
         parameters: {
             query?: never;
@@ -222,6 +509,26 @@ export interface paths {
          * @description Acquires the single-slot lock (raises 409 IPTV_SLOT_BUSY if held), follows the provider's 302 to its CDN host, captures the per-request signed token, rewrites segment URLs to flow through this proxy, and returns the playlist with Cache-Control: no-store. The frontend's hls.js takes it from here.
          */
         get: operations["iptv_stream_live_m3u8"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/iptv/stream/hls/{session_id}.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * HLS manifest refresh for an existing session (no slot acquire)
+         * @description Player-facing manifest URL after the initial acquire. Refreshes the upstream token via CDN cache / optional re-auth WITHOUT calling slot.acquire again — prevents every ExoPlayer/hls.js manifest poll from re-entering the acquire path and hammering the provider.
+         */
+        get: operations["iptv_stream_hls_playlist"];
         put?: never;
         post?: never;
         delete?: never;
@@ -426,68 +733,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/profiles": {
+    "/transcode/capabilities": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List all profiles, most-recently-used first */
-        get: operations["profiles_list"];
-        put?: never;
-        /** Create a new profile */
-        post: operations["profiles_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/profiles/{profile_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
+        /** Capabilities */
+        get: operations["transcode_capabilities"];
         put?: never;
         post?: never;
-        /** Delete a profile */
-        delete: operations["profiles_delete"];
-        options?: never;
-        head?: never;
-        /** Update profile fields (partial) */
-        patch: operations["profiles_update"];
-        trace?: never;
-    };
-    "/profiles/{profile_id}/touch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Bump last_used_at for the picker's recency ordering */
-        post: operations["profiles_touch"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/accounts/public": {
+    "/transcode/stats": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List configured Xtream accounts (id + label only — credentials stripped) */
-        get: operations["accounts_public_list"];
+        /** Stats */
+        get: operations["transcode_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transcode/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sessions */
+        get: operations["transcode_sessions_list"];
+        put?: never;
+        /** Create Session */
+        post: operations["transcode_sessions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transcode/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session */
+        get: operations["transcode_sessions_get"];
+        put?: never;
+        post?: never;
+        /** Stop Session */
+        delete: operations["transcode_sessions_stop"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/transcode/benchmarks/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest Benchmark
+         * @description This machine's latest report, else the GPU worker's.
+         */
+        get: operations["transcode_benchmark_latest"];
         put?: never;
         post?: never;
         delete?: never;
@@ -570,6 +897,154 @@ export interface components {
              * @default 0
              */
             parent_id: number;
+        };
+        /** CuevanaEmbed */
+        CuevanaEmbed: {
+            /** Server */
+            server: string;
+            /** Url */
+            url: string;
+            /** Quality */
+            quality?: string | null;
+            /** Audio */
+            audio?: string | null;
+        };
+        /** CuevanaEmbedResponse */
+        CuevanaEmbedResponse: {
+            /** Embeds */
+            embeds: components["schemas"]["CuevanaEmbed"][];
+            /** Recommended Url */
+            recommended_url?: string | null;
+            /** Cuevana Iframe Url */
+            cuevana_iframe_url: string;
+        };
+        /** CuevanaEpisode */
+        CuevanaEpisode: {
+            /** Season Number */
+            season_number: number;
+            /** Episode Number */
+            episode_number: number;
+            /** Name */
+            name: string;
+            /** Overview */
+            overview?: string | null;
+            /** Runtime Minutes */
+            runtime_minutes?: number | null;
+            /** Still Url */
+            still_url?: string | null;
+            /**
+             * Slug
+             * @description Episode URL slug on cuevana3 — used for per-episode iframe playback.
+             */
+            slug: string;
+        };
+        /** CuevanaEpisodesResponse */
+        CuevanaEpisodesResponse: {
+            /** Series Post Id */
+            series_post_id: number;
+            /** Total Episodes */
+            total_episodes: number;
+            /** Seasons */
+            seasons: components["schemas"]["CuevanaEpisode"][][];
+        };
+        /** CuevanaGenre */
+        CuevanaGenre: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug?: string | null;
+        };
+        /**
+         * CuevanaItem
+         * @description One title (movie or series) in any list response.
+         */
+        CuevanaItem: {
+            /**
+             * Post Id
+             * @description cuevana3 post identifier — used in subsequent calls.
+             */
+            post_id: number;
+            /** Title */
+            title: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "movie" | "series";
+            /**
+             * Cuevana Path
+             * @description Path on cuevana3.sc (no host) — used for iframe playback.
+             */
+            cuevana_path: string;
+            /** Poster Url */
+            poster_url?: string | null;
+            /** Release */
+            release?: string | null;
+            /** Rating */
+            rating?: number | null;
+            /**
+             * Genres
+             * @default []
+             */
+            genres: components["schemas"]["CuevanaGenre"][];
+        };
+        /** CuevanaListResponse */
+        CuevanaListResponse: {
+            /** Items */
+            items: components["schemas"]["CuevanaItem"][];
+            /** Page */
+            page: number;
+            /** Total Pages */
+            total_pages: number;
+            /** Total Items */
+            total_items: number;
+        };
+        /**
+         * CuevanaResolveResponse
+         * @description Ad-free playback response — points at our proxy, headers are
+         *     handled server-side. `stream_url` is relative; the frontend
+         *     prepends its API base.
+         */
+        CuevanaResolveResponse: {
+            /**
+             * Stream Url
+             * @description Relative URL on our backend — /cuevana/stream/{id}/playlist.m3u8 for HLS or /cuevana/stream/{id}/segment for mp4.
+             */
+            stream_url: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "hls" | "mp4";
+            /**
+             * Provider Used
+             * @description Provider whose extractor produced the URL.
+             */
+            provider_used: string;
+            /**
+             * Source
+             * @description Which upstream source actually served — cuevana3 by default; repelisplus is the empty-cuevana fallback.
+             * @default cuevana
+             * @enum {string}
+             */
+            source: "cuevana" | "repelisplus";
+            /**
+             * Upstream Host
+             * @description Hostname of the captured upstream CDN (e.g. playnixes.com) — surfaces the actual source for UI attribution.
+             */
+            upstream_host?: string | null;
+            /** Providers Tried */
+            providers_tried?: string[];
+            /**
+             * Cached
+             * @default false
+             */
+            cached: boolean;
+        };
+        /** CuevanaSearchResponse */
+        CuevanaSearchResponse: {
+            /** Items */
+            items: components["schemas"]["CuevanaItem"][];
         };
         /** EpgHealthResponse */
         EpgHealthResponse: {
@@ -705,12 +1180,47 @@ export interface components {
             stale: boolean;
             data: components["schemas"]["Program"] | null;
         };
+        /** PelisplushdEpisode */
+        PelisplushdEpisode: {
+            /** Season Number */
+            season_number: number;
+            /** Episode Number */
+            episode_number: number;
+            /** Name */
+            name?: string | null;
+            /** Overview */
+            overview?: string | null;
+            /** Runtime Minutes */
+            runtime_minutes?: number | null;
+            /** Still Url */
+            still_url?: string | null;
+            /** Slug */
+            slug?: string | null;
+        };
+        /**
+         * PelisplushdEpisodesResponse
+         * @description Mirrors CuevanaEpisodesResponse: `seasons` is a list of per-season
+         *     lists so the frontend can render tabs without regrouping.
+         */
+        PelisplushdEpisodesResponse: {
+            /**
+             * Source
+             * @default pelisplushd
+             */
+            source: string;
+            /** Series Url */
+            series_url: string;
+            /** Total Episodes */
+            total_episodes: number;
+            /** Seasons */
+            seasons: components["schemas"]["PelisplushdEpisode"][][];
+        };
         /** ProfileCreate */
         ProfileCreate: {
             /** Name */
             name: string;
             /** Account Id */
-            account_id: string;
+            account_id?: string | null;
             /**
              * Avatar Color
              * @enum {string}
@@ -818,6 +1328,64 @@ export interface components {
             checks: {
                 [key: string]: components["schemas"]["ReadinessCheck"];
             };
+        };
+        /** RepelisplusEmbed */
+        RepelisplusEmbed: {
+            /** Server */
+            server: string;
+            /** Url */
+            url: string;
+            /** Quality */
+            quality?: string | null;
+            /** Audio */
+            audio?: string | null;
+            /** Label */
+            label?: string | null;
+        };
+        /** RepelisplusEmbedsResponse */
+        RepelisplusEmbedsResponse: {
+            /** Embeds */
+            embeds: components["schemas"]["RepelisplusEmbed"][];
+            /** Recommended Url */
+            recommended_url?: string | null;
+            /** Iframe Url */
+            iframe_url: string;
+        };
+        /**
+         * RepelisplusResolveResponse
+         * @description Same shape as CuevanaResolveResponse for drop-in playback.
+         */
+        RepelisplusResolveResponse: {
+            /** Stream Url */
+            stream_url: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "hls" | "mp4";
+            /**
+             * Provider Used
+             * @default repelisplus
+             */
+            provider_used: string;
+            /**
+             * Source
+             * @default repelisplus
+             * @constant
+             */
+            source: "repelisplus";
+            /** Upstream Host */
+            upstream_host?: string | null;
+            /**
+             * Providers Tried
+             * @default []
+             */
+            providers_tried: string[];
+            /**
+             * Cached
+             * @default false
+             */
+            cached: boolean;
         };
         /** ResolveRequest */
         ResolveRequest: {
@@ -975,6 +1543,116 @@ export interface components {
              */
             audio: string;
         };
+        /** SessionCreate */
+        SessionCreate: {
+            source?: components["schemas"]["SourceIn"];
+            /**
+             * Ladder
+             * @default 720p
+             * @enum {string}
+             */
+            ladder: "1080p" | "720p" | "480p" | "abr";
+            /**
+             * Encoder
+             * @description auto | gpu | cpu | an ffmpeg encoder name
+             * @default auto
+             */
+            encoder: string;
+            /**
+             * Codec
+             * @default h264
+             * @enum {string}
+             */
+            codec: "h264" | "hevc" | "av1";
+            /**
+             * Node
+             * @description Where to run it. auto = the remote GPU worker when the request wants NVENC and this machine has none.
+             * @default auto
+             * @enum {string}
+             */
+            node: "auto" | "local" | "remote";
+        };
+        /** SessionOut */
+        SessionOut: {
+            /** Id */
+            id: string;
+            /**
+             * Node
+             * @default local
+             */
+            node: string;
+            /** Label */
+            label: string;
+            /** Status */
+            status: string;
+            /** Error */
+            error: string | null;
+            /** Encoder */
+            encoder: string;
+            /** Family */
+            family: string;
+            /** Gpu */
+            gpu: boolean;
+            /** Codec */
+            codec: string;
+            /** Ladder */
+            ladder: string;
+            /** Renditions */
+            renditions: string[];
+            /** Pipeline */
+            pipeline: string;
+            /** Playlist */
+            playlist: string;
+            /** Created At */
+            created_at: number;
+            /** Uptime S */
+            uptime_s: number;
+            /** Fps */
+            fps: number;
+            /** Speed */
+            speed: number;
+            /** Frames */
+            frames: number;
+            /** Dropped Frames */
+            dropped_frames: number;
+            /** Bitrate Kbps */
+            bitrate_kbps: number;
+            /** Cpu Percent */
+            cpu_percent: number;
+            /** Attempts */
+            attempts: number;
+        };
+        /** SourceIn */
+        SourceIn: {
+            /**
+             * Kind
+             * @default demo
+             * @enum {string}
+             */
+            kind: "demo" | "media" | "url";
+            /**
+             * Url
+             * @description url: absolute (allowed hosts) or a path on this backend
+             */
+            url?: string | null;
+            /**
+             * Path
+             * @description media: path inside TRANSCODE_MEDIA_DIR
+             */
+            path?: string | null;
+            /**
+             * Fps
+             * @description demo: frame rate
+             * @default 60
+             */
+            fps: number;
+            /**
+             * Height
+             * @description demo: frame height
+             * @default 1080
+             */
+            height: number;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1095,6 +1773,583 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionResponse"];
+                };
+            };
+        };
+    };
+    cuevana_search: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CuevanaSearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cuevana_trending: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CuevanaListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cuevana_movies: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CuevanaListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cuevana_series: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CuevanaListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cuevana_episodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CuevanaEpisodesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cuevana_embed: {
+        parameters: {
+            query?: {
+                /** @description Optional audio filter. */
+                lang?: string | null;
+                /** @description Cuevana path for the title (for fallback URL). */
+                path?: string | null;
+            };
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CuevanaEmbedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cuevana_episode_embed: {
+        parameters: {
+            query?: {
+                /** @description Optional audio filter. */
+                lang?: string | null;
+                /** @description Cuevana path (for fallback URL). */
+                path?: string | null;
+            };
+            header?: never;
+            path: {
+                post_id: number;
+                season: number;
+                episode: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CuevanaEmbedResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cuevana_resolve: {
+        parameters: {
+            query?: {
+                lang?: string | null;
+                /** @description Preferred provider name. */
+                preferred?: string | null;
+                /** @description Cuevana title path (/peliculas-online/...). */
+                path?: string | null;
+                /** @description Movie title — used to search repelisplus.buzz if cuevana has zero embeds. */
+                title?: string | null;
+                /** @description Release year (disambiguates repelisplus matches). */
+                year?: number | null;
+            };
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CuevanaResolveResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cuevana_episode_resolve: {
+        parameters: {
+            query?: {
+                lang?: string | null;
+                preferred?: string | null;
+                path?: string | null;
+                /** @description Series title — used to search repelisplus.buzz if cuevana returns empty embeds for this episode. */
+                title?: string | null;
+                year?: number | null;
+            };
+            header?: never;
+            path: {
+                post_id: number;
+                season: number;
+                episode: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CuevanaResolveResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    repelisplus_embed: {
+        parameters: {
+            query: {
+                title: string;
+                type: "movie" | "series";
+                season?: number | null;
+                episode?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepelisplusEmbedsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    repelisplus_episodes: {
+        parameters: {
+            query: {
+                title: string;
+                year?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PelisplushdEpisodesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    repelisplus_resolve: {
+        parameters: {
+            query: {
+                title: string;
+                type: "movie" | "series";
+                season?: number | null;
+                episode?: number | null;
+                year?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepelisplusResolveResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profiles_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"][];
+                };
+            };
+        };
+    };
+    profiles_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profiles_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profiles_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profiles_touch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accounts_public_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicAccount"][];
                 };
             };
         };
@@ -1299,7 +2554,10 @@ export interface operations {
     };
     iptv_stream_live_m3u8: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Profile id alternative for clients that can't set request headers — e.g. hls.js / ExoPlayer fetching the m3u8 with their own internal HTTP loader, where the URL travels but the X-Teleflix-Profile header doesn't. Frontend bakes this into the player src URL so internal m3u8 refreshes carry the profile across with the URL itself. */
+                profile?: string | null;
+            };
             header?: {
                 "X-Teleflix-Profile"?: string | null;
             };
@@ -1345,9 +2603,63 @@ export interface operations {
             };
         };
     };
+    iptv_stream_hls_playlist: {
+        parameters: {
+            query?: {
+                /** @description Profile id alternative for clients that can't set request headers — e.g. hls.js / ExoPlayer fetching the m3u8 with their own internal HTTP loader, where the URL travels but the X-Teleflix-Profile header doesn't. Frontend bakes this into the player src URL so internal m3u8 refreshes carry the profile across with the URL itself. */
+                profile?: string | null;
+            };
+            header?: {
+                "X-Teleflix-Profile"?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/vnd.apple.mpegurl": unknown;
+                };
+            };
+            /** @description Provider rate-limit cooldown */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Session expired — re-acquire via /stream/live */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     iptv_stream_release: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Profile id alternative for clients that can't set request headers — e.g. hls.js / ExoPlayer fetching the m3u8 with their own internal HTTP loader, where the URL travels but the X-Teleflix-Profile header doesn't. Frontend bakes this into the player src URL so internal m3u8 refreshes carry the profile across with the URL itself. */
+                profile?: string | null;
+            };
             header?: {
                 "X-Teleflix-Profile"?: string | null;
             };
@@ -1378,7 +2690,10 @@ export interface operations {
     };
     iptv_stream_refresh: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Profile id alternative for clients that can't set request headers — e.g. hls.js / ExoPlayer fetching the m3u8 with their own internal HTTP loader, where the URL travels but the X-Teleflix-Profile header doesn't. Frontend bakes this into the player src URL so internal m3u8 refreshes carry the profile across with the URL itself. */
+                profile?: string | null;
+            };
             header?: {
                 "X-Teleflix-Profile"?: string | null;
             };
@@ -1688,7 +3003,40 @@ export interface operations {
             };
         };
     };
-    profiles_list: {
+    transcode_capabilities: {
+        parameters: {
+            query?: {
+                refresh?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transcode_stats: {
         parameters: {
             query?: never;
             header?: never;
@@ -1703,12 +3051,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProfileResponse"][];
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
     };
-    profiles_create: {
+    transcode_sessions_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"][];
+                };
+            };
+        };
+    };
+    transcode_sessions_create: {
         parameters: {
             query?: never;
             header?: never;
@@ -1717,7 +3087,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProfileCreate"];
+                "application/json": components["schemas"]["SessionCreate"];
             };
         };
         responses: {
@@ -1727,7 +3097,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProfileResponse"];
+                    "application/json": components["schemas"]["SessionOut"];
                 };
             };
             /** @description Validation Error */
@@ -1741,49 +3111,16 @@ export interface operations {
             };
         };
     };
-    profiles_delete: {
+    transcode_sessions_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                session_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    profiles_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profile_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ProfileUpdate"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1791,7 +3128,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProfileResponse"];
+                    "application/json": components["schemas"]["SessionOut"];
                 };
             };
             /** @description Validation Error */
@@ -1805,23 +3142,25 @@ export interface operations {
             };
         };
     };
-    profiles_touch: {
+    transcode_sessions_stop: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                profile_id: string;
+                session_id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1834,7 +3173,7 @@ export interface operations {
             };
         };
     };
-    accounts_public_list: {
+    transcode_benchmark_latest: {
         parameters: {
             query?: never;
             header?: never;
@@ -1849,7 +3188,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicAccount"][];
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

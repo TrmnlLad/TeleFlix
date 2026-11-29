@@ -40,6 +40,7 @@ export function FirstRunWizard({ onClose }: Props): ReactNode {
   const [color, setColor] = useState<AvatarColorName>("red");
   const [accountId, setAccountId] = useState<string>("");
   const [accounts, setAccounts] = useState<PublicAccount[]>([]);
+  const [accountsLoaded, setAccountsLoaded] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +55,7 @@ export function FirstRunWizard({ onClose }: Props): ReactNode {
         const list = await unwrapOrThrow(resp);
         setAccounts(list);
         if (list.length > 0) setAccountId(list[0].id);
+        setAccountsLoaded(true);
       } catch (e) {
         setError(`Couldn't load accounts: ${e}`);
       }
@@ -67,7 +69,11 @@ export function FirstRunWizard({ onClose }: Props): ReactNode {
 
   const trimmedName = name.trim();
   const validName = trimmedName.length >= 3 && trimmedName.length <= 30;
-  const canSubmit = validName && !!accountId && !submitting;
+  // No accounts = Live TV is off on this install: the profile is created
+  // without one (movies and series still work) and can be linked later.
+  const needsAccount = accounts.length > 0;
+  const canSubmit = validName && accountsLoaded && (!needsAccount || !!accountId) && !submitting;
+  const firstRun = !onClose;
 
   const submit = async () => {
     if (!canSubmit) return;
@@ -77,7 +83,7 @@ export function FirstRunWizard({ onClose }: Props): ReactNode {
       const resp = await apiClient.POST("/profiles", {
         body: {
           name: trimmedName,
-          account_id: accountId,
+          account_id: needsAccount ? accountId : null,
           avatar_color: color,
         },
       });
@@ -108,12 +114,19 @@ export function FirstRunWizard({ onClose }: Props): ReactNode {
         tabIndex={-1}
         className="w-full max-w-lg rounded-2xl border border-bg-3 bg-bg-2 p-6 shadow-2xl outline-none"
       >
+        {firstRun && (
+          <div className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-accent">
+            Welcome to TeleFlix
+          </div>
+        )}
         <h2 id="wizard-title" className="text-xl font-bold text-text-1">
-          Create a profile
+          {firstRun ? "Create your first profile" : "Create a profile"}
         </h2>
         <p className="mt-1 text-sm text-text-3">
-          Each TV in the household can have its own. Pick a name, color, and which
-          account it should use.
+          {firstRun
+            ? "Name it after a person or a room. Everyone in the household can have their own, each with its own continue-watching and picks."
+            : "Each person or TV in the household can have its own. Pick a name and a color."}
+          {needsAccount && " Then choose which Live TV account it uses."}
         </p>
 
         {/* Name input */}
@@ -140,7 +153,11 @@ export function FirstRunWizard({ onClose }: Props): ReactNode {
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value.slice(0, 30))}
-              placeholder="e.g. Living Room"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void submit();
+              }}
+              autoFocus
+              placeholder="e.g. Hector, or Living Room"
               maxLength={30}
               className="mt-1 w-full rounded-md border border-bg-3 bg-bg px-3 py-2.5 text-sm text-text-1 placeholder:text-text-3 focus:border-accent focus:outline-none"
             />
@@ -177,16 +194,19 @@ export function FirstRunWizard({ onClose }: Props): ReactNode {
           </div>
         </div>
 
-        {/* Account dropdown */}
+        {/* Account dropdown: only when Live TV is configured */}
+        {accountsLoaded && !needsAccount && (
+          <p className="mt-5 rounded-md border border-bg-3 bg-bg px-3 py-2.5 text-xs text-text-3">
+            Live TV isn't set up on this server. Movies and series work right away; a Live
+            TV account can be linked to this profile later.
+          </p>
+        )}
+        {needsAccount && (
         <div className="mt-5">
           <label className="text-xs font-medium uppercase tracking-wider text-text-3">
-            Account
+            Live TV account
           </label>
-          {accounts.length === 0 ? (
-            <div className="mt-1 rounded-md border border-bg-3 bg-bg px-3 py-2.5 text-sm text-text-3">
-              No accounts configured. Set IPTV_ACCOUNTS in the backend env.
-            </div>
-          ) : (
+          {(
             <select
               value={accountId}
               onChange={(e) => setAccountId(e.target.value)}
@@ -201,6 +221,7 @@ export function FirstRunWizard({ onClose }: Props): ReactNode {
             </select>
           )}
         </div>
+        )}
 
         {/* Error */}
         {error && (

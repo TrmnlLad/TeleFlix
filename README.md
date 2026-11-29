@@ -21,6 +21,102 @@ You bring your own Xtream-Codes IPTV credentials and a free TMDB API key. TeleFl
 | **Xtream-Codes provider** | _Optional._ Required only if you want the Live TV section. The app's movies/TV-show side works without one. |
 | **Java 21 + Android SDK** | _Optional._ Only needed if you want to build the Android APK for a TV / phone. |
 
+## Run with Docker (recommended)
+
+Everything (API, web app, ffmpeg with NVENC) in two containers. The first
+visit asks you to create and name a profile; nothing else to set up.
+
+```bash
+cp .env.example .env        # put your free TMDB token in TMDB_API_KEY
+make up                     # = docker compose up -d --build
+# → http://localhost:8080
+```
+
+| Command | What it runs |
+|---|---|
+| `make up` | Web (nginx) + backend, CPU transcoding |
+| `make up-gpu` | Same, with the NVIDIA GPU: NVDEC → `scale_cuda` → NVENC |
+| `make up-worker` | GPU + lends it to another TeleFlix on the LAN |
+| `make observability` | Adds Prometheus + Grafana (http://localhost:3000) |
+| `make doctor` | Which encoders really work inside the container |
+| `make bench` | CPU vs GPU live-transcode benchmark |
+
+**Windows + NVIDIA** (Docker Desktop, WSL2 backend, current driver):
+
+```powershell
+.\scripts\windows\teleflix.ps1 doctor      # driver, Docker, GPU-in-container check
+.\scripts\windows\teleflix.ps1 up-gpu      # → http://localhost:8080
+```
+
+```mermaid
+flowchart LR
+  B[Browser / TV / phone] -->|:8080| W[web: nginx + SPA]
+  W -->|/profiles /iptv /transcode ...| A[backend: FastAPI]
+  A --> F[ffmpeg: NVDEC → scale_cuda → NVENC]
+  A -->|/metrics| P[Prometheus] --> G[Grafana]
+  A -. GPU sessions over LAN .-> R[remote GPU worker]
+  A --- D[(volume /data: profiles, EPG, benchmarks)]
+```
+
+Data lives in the `teleflix-data` volume; a local video folder
+(`TELEFLIX_MEDIA_DIR`, default `./media`) is mounted read-only for the GPU Lab.
+
+## GPU Lab: NVENC transcoding, measured
+
+`/lab` in the app. It re-encodes a live source, either a generated 1080p60
+test pattern, a file from your media library, or a stream URL, into HLS
+(single rendition or a 1080/720/480 ABR ladder; H.264, HEVC or AV1) and plays
+it, with the hardware's numbers next to the picture.
+
+- **Zero-copy GPU pipeline.** NVDEC decodes into CUDA frames, `scale_cuda`
+  resizes them in VRAM, NVENC encodes. Raw frames never cross PCIe; an ABR
+  ladder is one decode and three encodes.
+- **Capability probing, not guessing.** Each encoder gets a real 15-frame
+  test encode (and NVENC the CUDA filter path), so "compiled in but no GPU
+  in the container" is caught. Falls back NVENC → VideoToolbox → CPU, and
+  from GPU decode to CPU decode + `hwupload_cuda` when NVDEC rejects a source.
+- **CPU vs GPU, side by side.** One click starts the same source on both and
+  shows fps, speed vs real time and per-process CPU (psutil) for each.
+- **Telemetry.** GPU / NVENC / NVDEC utilisation, VRAM, temperature and power
+  from `nvidia-smi`; per-session fps/speed/CPU; exported at `/metrics` and
+  charted in the bundled Grafana dashboard.
+- **Session management.** Concurrency cap (GeForce allows 8 NVENC sessions),
+  idle reaping, path-confined media access, an SSRF allowlist for URLs.
+
+### Benchmark
+
+```bash
+make bench                                    # in the backend container
+.\scripts\windows\teleflix.ps1 bench-native    # bare-metal Windows (ffmpeg + Python)
+```
+
+For each encoder (CPU libx264 and every working GPU encoder) it ramps
+N = 1, 2, 3, … concurrent live transcodes of a 1080p60 H.264 source (played
+in real time, looped) to 720p HLS. A step passes when every stream keeps
+≥ 0.97x real time. It records host CPU, ffmpeg CPU, GPU, NVENC, NVDEC, VRAM
+and power at every step, and stops at the first failure or at the driver's
+NVENC session limit. The report (`latest.md`, `.json`, `.svg`) leads with a
+sentence like *"On an RTX 5070, h264_nvenc sustained N concurrent real-time
+1080p60 → 720p transcodes vs M on the CPU; at M streams host CPU fell from
+X% to Y%."* The GPU Lab shows the latest one.
+
+### Borrow a GPU over the LAN
+
+A TeleFlix without an NVIDIA GPU (say a Mac mini) can send GPU sessions to
+one that has it (say a Windows PC with an RTX card):
+
+```powershell
+# on the GPU machine
+.\scripts\windows\teleflix.ps1 worker -Controller <controller-ip>
+```
+
+It prints the lines to add to the controller's `.env`
+(`TRANSCODE_REMOTE_WORKER`, `TRANSCODE_REMOTE_TOKEN`, ...). The controller
+then creates GPU sessions on the worker, authenticated with the shared
+token, and relays the HLS back, so players only ever talk to one server. In
+the GPU Lab both machines appear, and **CPU vs GPU** runs the CPU half on the
+controller and the GPU half on the worker.
+
 ## Quickstart (local dev, ~5 minutes)
 
 > **Goal of this quickstart:** prove the app runs on your machine. Just localhost. Don't worry about LAN access, your Pi, your phone, or the APK yet — those have their own sections further down. Get the green light here first.

@@ -8,7 +8,10 @@ const Env = z.object({
     .string()
     .refine((v) => v === "" || /^https?:\/\//.test(v), {
       message: "Must be empty (use Vite proxy) or an http(s) URL",
-    }),
+    })
+    // Unset = same origin (Docker/nginx, Vite proxy), so a build without a
+    // .env file still boots instead of throwing before the first render.
+    .default(""),
   VITE_TMDB_TOKEN: z.string().min(20, "Set VITE_TMDB_TOKEN in .env"),
   VITE_BUILD_SHA: z.string().default("dev"),
 });

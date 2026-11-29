@@ -1,0 +1,57 @@
+# Rendered by the nginx image's envsubst step: ${BACKEND_UPSTREAM} and
+# ${TRANSCODE_WORKER_TOKEN} come from the container environment.
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    client_max_body_size 4m;
+
+    # The backend bakes its public origin into rewritten HLS playlists from
+    # X-Forwarded-Host, so keep the client-facing Host (see vite.config.ts).
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    # The local UI is trusted; only direct hits on the backend port need the token.
+    proxy_set_header X-Teleflix-Worker-Token "${TRANSCODE_WORKER_TOKEN}";
+
+    # Live video: no buffering, long reads.
+    location ~ ^/(stream|iptv/stream|transcode/sessions/[^/]+/files)/ {
+        proxy_pass http://${BACKEND_UPSTREAM};
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+    }
+
+    # Every prefix the backend owns (keep in step with vite.config.ts).
+    location ~ ^/(resolve|healthz|readyz|version|stream|iptv|profiles|accounts|repelisplus|transcode|metrics|docs|redoc|openapi\.json)(/|$|\?) {
+        proxy_pass http://${BACKEND_UPSTREAM};
+        proxy_read_timeout 5m;
+    }
+
+    # /cuevana is shared: two shapes are SPA routes, the rest is the API.
+    location ~ ^/cuevana/(?!movie/|series/) {
+        proxy_pass http://${BACKEND_UPSTREAM};
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+    }
+
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri $uri/ /index.html;
+    }
+}

@@ -1,0 +1,19 @@
+# NVIDIA GPU for the backend: NVENC encode, NVDEC decode, CUDA scaling.
+#
+# Linux: install the NVIDIA driver + NVIDIA Container Toolkit.
+# Windows: Docker Desktop with the WSL2 backend and a current NVIDIA driver;
+#          nothing to install inside WSL.
+# Check: docker run --rm --gpus all nvidia/cuda:12.6.3-base-ubuntu24.04 nvidia-smi
+services:
+  backend:
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,video,utility
+      TRANSCODE_ENCODER: ${TRANSCODE_ENCODER:-auto}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

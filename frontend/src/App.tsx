@@ -10,6 +10,7 @@ import { TvPage } from "@/routes/tv-page";
 import { CuevanaListPage } from "@/routes/cuevana-list-page";
 import { CuevanaDetailPage } from "@/routes/cuevana-detail-page";
 import { CuevanaWatchPage } from "@/routes/cuevana-watch-page";
+import { LabPage } from "@/routes/lab-page";
 
 export const router: RouteObject[] = [
   {
@@ -25,6 +26,7 @@ export const router: RouteObject[] = [
       { path: "watch/tv/:tmdbId/:season/:episode", element: <WatchPage type="series" /> },
       { path: "live", element: <LivePage /> },
       { path: "live/watch/:streamId", element: <LivePage /> },
+      { path: "lab", element: <LabPage /> },
       // Cuevana (Spanish VOD)
       { path: "peliculas", element: <CuevanaListPage type="movie" /> },
       { path: "series-es", element: <CuevanaListPage type="series" /> },

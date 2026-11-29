@@ -239,10 +239,69 @@ class Settings(BaseSettings):
         "Empty → backend/.cache/teleflix-profiles.sqlite.",
     )
 
+    # GPU Lab: live transcoding with ffmpeg (NVENC on NVIDIA, CPU fallback).
+    transcode_enabled: bool = Field(
+        default=True,
+        description="Mount /transcode. Nothing runs until a session is requested.",
+    )
+    transcode_ffmpeg_path: str = Field(
+        default="",
+        description="ffmpeg binary. Empty → first of jellyfin-ffmpeg, then `ffmpeg` on PATH.",
+    )
+    transcode_encoder: Literal["auto", "nvenc", "videotoolbox", "cpu"] = Field(
+        default="auto",
+        description="Encoder family. auto = best one that passes a real test encode.",
+    )
+    transcode_max_sessions: int = Field(
+        default=8,
+        ge=1,
+        le=64,
+        description="Concurrent transcodes. GeForce drivers allow 8 NVENC sessions.",
+    )
+    transcode_idle_timeout_s: float = Field(
+        default=45.0,
+        gt=0,
+        description="Stop a session nobody has fetched a playlist/segment from for this long.",
+    )
+    transcode_work_dir: str = Field(
+        default="",
+        description="Where HLS output is written. Empty → system temp dir.",
+    )
+    transcode_media_dir: str = Field(
+        default="",
+        description="Local video library that `media:` sources may read from. Empty → disabled.",
+    )
+    transcode_allowed_hosts: str = Field(
+        default="",
+        description="Comma-separated hosts http(s) sources may come from, in addition to "
+        "this backend itself. Empty → only this backend's own stream proxies and demo/media sources.",
+    )
+    # Remote GPU worker: lend this machine's GPU to another TeleFlix, or borrow one.
+    transcode_worker_token: str = Field(
+        default="",
+        description="Worker side: when set, every /transcode call must send this token in "
+        "X-Teleflix-Worker-Token. Set it on the machine with the GPU.",
+    )
+    transcode_remote_worker: str = Field(
+        default="",
+        description="Controller side: base URL of a GPU worker, e.g. http://192.168.0.50:8001.",
+    )
+    transcode_remote_token: str = Field(default="", description="Controller side: the worker's token.")
+    transcode_remote_name: str = Field(default="GPU worker", description="Label shown in the GPU Lab.")
+    transcode_public_base: str = Field(
+        default="",
+        description="Controller side: this backend's LAN URL, so the worker can pull stream "
+        "sources from it (e.g. http://192.168.0.226:8001).",
+    )
+
     @field_validator("log_level")
     @classmethod
     def _normalize_log_level(cls, v: str) -> str:
         return v.upper()
+
+    @property
+    def transcode_allowed_hosts_list(self) -> list[str]:
+        return [h.strip().lower() for h in self.transcode_allowed_hosts.split(",") if h.strip()]
 
     @property
     def cors_allowed_origins_list(self) -> list[str]:

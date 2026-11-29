@@ -1,0 +1,16 @@
+# Lend this machine's GPU to another TeleFlix on the LAN (the "controller").
+#
+# Publishes the backend on TELEFLIX_WORKER_PORT (default 8001) and requires
+# the shared token on every /transcode call. On the controller set:
+#   TRANSCODE_REMOTE_WORKER=http://<this-machine-ip>:8001
+#   TRANSCODE_REMOTE_TOKEN=<the same token>
+#   TRANSCODE_PUBLIC_BASE=http://<controller-ip>:<controller-port>
+# and add the controller's IP to TRANSCODE_ALLOWED_HOSTS here, so this worker
+# may pull streams from it.
+services:
+  backend:
+    environment:
+      TRANSCODE_WORKER_TOKEN: ${TRANSCODE_WORKER_TOKEN:?Set TRANSCODE_WORKER_TOKEN in .env to lend this GPU}
+      TRANSCODE_ALLOWED_HOSTS: ${TRANSCODE_ALLOWED_HOSTS:-}
+    ports:
+      - "${TELEFLIX_WORKER_PORT:-8001}:8000"
