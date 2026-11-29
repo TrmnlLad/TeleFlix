@@ -583,7 +583,17 @@ def choose_encoders(caps: Capabilities, requested: str | None) -> list[EncoderSt
     return chosen
 
 
+def _safe_console() -> None:
+    """Never die on a character the console can't show. Windows Python writes a
+    redirected stdout in the ANSI code page (cp1252), which has no "→", so
+    `bench-native > log.txt` crashed on the first encoder heading."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _safe_console()
     p = argparse.ArgumentParser(description="TeleFlix CPU vs GPU live-transcode benchmark")
     p.add_argument("--ffmpeg", default=os.environ.get("TRANSCODE_FFMPEG_PATH", ""))
     p.add_argument(
