@@ -263,6 +263,27 @@ def _rewrite_playlist(
     return "\n".join(out_lines), new_streams
 
 
+def _first_hop(value: str | None) -> str:
+    """The client-facing value of a possibly multi-hop X-Forwarded-* header.
+
+    Each proxy appends its own hop: behind Cloudflare Tunnel + the Vite
+    proxy, X-Forwarded-Proto arrives as "https,http". The leftmost entry
+    is what the browser actually used.
+    """
+    return (value or "").split(",")[0].strip()
+
+
+def public_origin(request: Request) -> str:
+    """The origin the downstream player used to reach us (scheme://host)."""
+    proto = _first_hop(request.headers.get("x-forwarded-proto")) or request.url.scheme
+    host = (
+        _first_hop(request.headers.get("x-forwarded-host"))
+        or request.headers.get("host")
+        or request.url.netloc
+    )
+    return f"{proto}://{host}"
+
+
 @router.get("/cuevana/stream/{stream_id}/{path:path}")
 async def cuevana_stream_proxy(
     stream_id: str, path: str, request: Request
@@ -275,9 +296,7 @@ async def cuevana_stream_proxy(
     # URL-resolution ambiguity (see _rewrite_playlist docstring — iOS
     # Safari native HLS bug). Honor X-Forwarded-* if a reverse proxy
     # ever sits in front; otherwise use the raw request URL.
-    fwd_proto = request.headers.get("x-forwarded-proto") or request.url.scheme
-    fwd_host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
-    proxy_origin = f"{fwd_proto}://{fwd_host}"
+    proxy_origin = public_origin(request)
 
     # Compose upstream URL from base + path + query.
     #

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Public web for TeleFlix: the built bundle (frontend/dist-public) served by
+  `vite preview` on loopback only, with the same API proxy as the dev server.
+  Cloudflare Tunnel points teleflix.kurtschrute.xyz here; the LAN keeps the
+  dev server on :5174. The deploy agent rebuilds dist-public and restarts this
+  service whenever frontend/ changes.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.teleflix.web</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/opt/node@24/bin/npx</string>
+    <string>vite</string><string>preview</string>
+    <string>--host</string><string>127.0.0.1</string>
+    <string>--port</string><string>4175</string>
+    <string>--strictPort</string>
+    <string>--outDir</string><string>dist-public</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/chato/Desktop/TeleFlix/frontend</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>5</integer>
+  <key>StandardOutPath</key><string>/tmp/teleflix-web.log</string>
+  <key>StandardErrorPath</key><string>/tmp/teleflix-web.log</string>
+</dict>
+</plist>
