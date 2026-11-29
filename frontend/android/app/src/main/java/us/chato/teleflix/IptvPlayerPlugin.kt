@@ -75,7 +75,88 @@ class IptvPlayerPlugin : Plugin() {
     fun stop(call: PluginCall) {
         // Activity listens on this broadcast and finishes itself. The
         // release event fires from its onDestroy as a single source of truth.
-        context.sendBroadcast(Intent(IptvPlayerActivity.ACTION_STOP))
+        // sessionId targets a SPECIFIC Activity — without it, a stale stop
+        // broadcast queued by a tearing-down React effect can land on a
+        // freshly-launched Activity (different sessionId) and kill it,
+        // producing the "fullscreen → blackscreen → exit → loop" symptom.
+        // The Activity's stopReceiver checks the targetSessionId against
+        // its own; mismatches are ignored. Empty/missing target means
+        // "any active player" — preserves the prior unconditional-stop
+        // semantics for callers that don't pass a sessionId.
+        val targetSessionId = call.getString("sessionId") ?: ""
+        val intent = Intent(IptvPlayerActivity.ACTION_STOP).apply {
+            putExtra("targetSessionId", targetSessionId)
+        }
+        context.sendBroadcast(intent)
+        call.resolve()
+    }
+
+    /**
+     * In-place source switch on a running Activity. Broadcasts
+     * ACTION_SWITCH_SOURCE with the new src + sessionId target. The
+     * Activity's switchSourceReceiver picks it up and calls
+     * player.stop() + setMediaItem(new) + prepare() without finishing.
+     *
+     * Used for provider chip switches (streamwish → voe) — keeps the
+     * codec + Activity alive across the source change, eliminating the
+     * double-Activity race on Pi 4 that crashed the codec subsystem.
+     *
+     * If no Activity matches the sessionId (e.g. it was already
+     * finished), the broadcast is a silent no-op — caller's release
+     * listener handles the resume-button affordance.
+     */
+    @PluginMethod
+    fun switchSource(call: PluginCall) {
+        val src = call.getString("src")
+        // Two distinct fields:
+        //   targetSessionId — the sessionId the Activity is CURRENTLY
+        //                     bound to (the filter for "which Activity
+        //                     should react to this broadcast"). Falls
+        //                     back to sessionId for VOD provider-chip
+        //                     switches where the session doesn't change.
+        //   newSessionId    — the sessionId the Activity should ADOPT
+        //                     after the switch. Empty = no rename
+        //                     (preserves the VOD provider-chip behavior).
+        //                     Set when the JS-side slot.acquire minted
+        //                     a fresh session for a channel switch so
+        //                     subsequent stop/refresh broadcasts find
+        //                     this Activity.
+        val newSessionId = call.getString("sessionId") ?: ""
+        val targetSessionId = call.getString("targetSessionId") ?: newSessionId
+        val title = call.getString("title") ?: ""
+        if (src.isNullOrBlank()) {
+            call.reject("missing src")
+            return
+        }
+        val intent = Intent(IptvPlayerActivity.ACTION_SWITCH_SOURCE).apply {
+            putExtra("targetSessionId", targetSessionId)
+            putExtra("newSessionId", newSessionId)
+            putExtra("src", src)
+            putExtra("title", title)
+        }
+        context.sendBroadcast(intent)
+        call.resolve()
+    }
+
+    /**
+     * In-place refresh of the running Activity's current src. Used by
+     * NativeIptvPlayer's playerEpoch effect (LivePage's onFatalError
+     * recovery chain) to force ExoPlayer to re-fetch the m3u8 through
+     * our proxy WITHOUT destroying the Activity / SurfaceView.
+     *
+     * Why this is the load-bearing fix on Pi 4: see the
+     * IptvPlayerActivity.ACTION_REFRESH companion comment. tl;dr —
+     * LineageOS rpi4_tv's minigbm_gbm_mesa graphics allocator SIGABRTs
+     * on rapid Surface destroy+recreate, killing our app. Refreshing
+     * in place keeps Surface alive.
+     */
+    @PluginMethod
+    fun refresh(call: PluginCall) {
+        val targetSessionId = call.getString("sessionId") ?: ""
+        val intent = Intent(IptvPlayerActivity.ACTION_REFRESH).apply {
+            putExtra("targetSessionId", targetSessionId)
+        }
+        context.sendBroadcast(intent)
         call.resolve()
     }
 

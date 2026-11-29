@@ -11,6 +11,7 @@ import {
   TrendingMoviesRow,
   TrendingSeriesRow,
 } from "@/features/discover/trending-row";
+import { CuevanaTrendingRow } from "@/features/discover/cuevana-rows";
 import { FeaturedLiveRow } from "@/features/iptv/featured-live-row";
 import { RecentSearches } from "@/features/search/recent-searches";
 import { SearchForm } from "@/features/search/search-form";
@@ -67,6 +68,7 @@ export function HomePage() {
             <FeaturedLiveRow onSeeAllHref="/live" />
             <TrendingMoviesRow />
             <TrendingSeriesRow />
+            <CuevanaTrendingRow />
             <TopRatedMoviesRow />
           </div>
         )}

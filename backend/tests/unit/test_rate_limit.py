@@ -68,6 +68,14 @@ def test_route_release_is_per_session() -> None:
     assert decision.extra_key == SID_A
 
 
+def test_route_hls_playlist_is_per_session() -> None:
+    specs = _specs_from_settings()
+    decision = _route(f"/iptv/stream/hls/{SID_A}.m3u8", specs)
+    assert decision is not None
+    assert decision.spec.name == "session"
+    assert decision.extra_key == SID_A
+
+
 def test_route_image_proxy_is_per_ip() -> None:
     specs = _specs_from_settings()
     decision = _route("/iptv/image-proxy?u=abc", specs)

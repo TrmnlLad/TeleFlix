@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        GMS-version stub for Chromium WebView shape_detection.
+
+        Defines `google_play_services_version` as a non-zero int so the
+        WebView's BarcodeDetectionProvider binding (triggered by any
+        iframe-side BarcodeDetector use — typically a CAPTCHA / anti-bot
+        check on third-party provider domains in the series tab) finds a
+        valid meta-data value and falls back to no-op shape detection
+        instead of throwing GooglePlayServicesMissingManifestValueException
+        on the Chrome_InProcGpuThread and killing the entire app process.
+
+        Referenced from AndroidManifest.xml as:
+            <meta-data
+                android:name="com.google.android.gms.version"
+                android:value="@integer/google_play_services_version" />
+
+        Value 12451000 is a plausible historical GMS Basement version.
+        The number itself does not matter — only that it is encoded as
+        an int (forced by `<integer>` type) and is non-zero (GMS Basement
+        treats 0 as "missing" and re-throws the exception).
+    -->
+    <integer name="google_play_services_version">12451000</integer>
+</resources>

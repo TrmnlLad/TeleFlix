@@ -66,7 +66,7 @@ export function ChannelRailRow({
               ? "live"
               : "unknown";
 
-  const disabled = status === "offline";
+  const disabled = false;
 
   return (
     <button
@@ -78,7 +78,7 @@ export function ChannelRailRow({
         active
           ? "bg-accent/10 text-text-1 before:absolute before:left-0 before:top-0 before:h-full before:w-[3px] before:bg-accent before:content-['']"
           : "text-text-2 hover:bg-bg-2 hover:text-text-1",
-        disabled && "cursor-not-allowed opacity-50 hover:bg-transparent hover:text-text-2",
+        status === "offline" && "opacity-70",
       )}
     >
       {showLogo ? (

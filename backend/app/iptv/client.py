@@ -30,11 +30,11 @@ _xtream: "Xtream | None" = None
 def _get_client() -> httpx.AsyncClient:
     """One AsyncClient for all metadata calls.
 
-    Keep-alive is disabled (max_keepalive_connections=0): empirically some Xtream
-    providers' nginx returns 404 on the *second* request reusing the same TCP
-    connection (first GET 200, immediate second GET 404, third GET with
-    `Connection: close` 200 again). Forcing a fresh connection per call is
-    slightly slower but reliable.
+    Keep-alive is disabled (max_keepalive_connections=0): empirically the provider's
+    nginx returns 404 on the *second* request reusing the same TCP connection
+    (probed 2026-04-27 against candycloudtrex.fyi — first GET 200, immediate second
+    GET 404, third GET with `Connection: close` 200 again). Forcing a fresh
+    connection per call is slightly slower but reliable.
     """
     global _metadata_client
     if _metadata_client is None:

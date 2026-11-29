@@ -1,42 +1,34 @@
-# TeleFlix Frontend
+# FlixPop Frontend
 
-React + Vite + Tailwind UI. Wraps into an Android APK via Capacitor 8.
+A search-driven streaming UI for the FlixPop backend.
 
-For setup and the full project story, see the [root README](../README.md).
+Spec: [`../docs/frontend-spec.md`](../docs/frontend-spec.md).
 
-## Layout
-
-```
-src/
-  routes/       Pages (home, live, movies, tv, watch, …)
-  features/     Feature blocks (player, iptv, discover, search, title)
-  components/   Reusable UI (rows, cards, profile picker, …)
-  api/          Typed clients (teleflix, tmdb, iptv)
-  lib/          Helpers (api-fetch, env, spatial-nav, …)
-  stores/       Zustand stores (profile, recents, …)
-  plugins/      Capacitor plugin shims (iptv-native, remote-cursor)
-android/        Capacitor Android project (Kotlin + ExoPlayer host)
-```
-
-## Common commands
+## Quick start
 
 ```bash
+cp .env.example .env
+# .env already has VITE_FLIXPOP_BASE; paste your TMDB read access token into VITE_TMDB_TOKEN
 pnpm install
-pnpm dev            # Vite on :5173
-pnpm build          # production build → dist/
-pnpm typecheck
-pnpm gen:all        # regenerate OpenAPI types from the backend
-pnpm cap:apk        # build Android debug APK (requires Java 21 + Android SDK)
+pnpm gen:all   # snapshots backend openapi.json + generates TS types
+pnpm dev       # http://localhost:5174
 ```
 
-## Configuration
+The backend must be running on `localhost:8001` (`cd ../backend && make dev`).
 
-`VITE_API_BASE` and `VITE_TMDB_TOKEN` — see [`.env.example`](./.env.example).
+## Scripts
 
-The Android APK reads the same `VITE_API_BASE` at build time and bakes it
-into the bundled JS, so set it BEFORE `pnpm cap:apk`.
+| Command | Purpose |
+|---|---|
+| `pnpm dev` | Vite dev server on :5173 |
+| `pnpm build` | Production build → `dist/` |
+| `pnpm typecheck` | `tsc -b --noEmit` |
+| `pnpm lint` | ESLint |
+| `pnpm format` | Prettier |
+| `pnpm gen:api:snapshot` | Pulls a fresh `openapi.json` from the running backend code (no server needed) |
+| `pnpm gen:api` | Regenerates `src/api/flixpop/schema.ts` from the snapshot |
+| `pnpm gen:all` | Both of the above |
 
 ## Attribution
 
-UI primitives and Tailwind theme tokens are derived from
-[Seerr](https://github.com/seerr-team/seerr) (MIT). See [`NOTICES.md`](./NOTICES.md).
+UI primitives and Tailwind theme tokens are derived from [Seerr](https://github.com/seerr-team/seerr) (MIT). See [`NOTICES.md`](./NOTICES.md).

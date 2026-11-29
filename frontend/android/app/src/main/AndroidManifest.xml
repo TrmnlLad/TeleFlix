@@ -44,6 +44,36 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!--
+            GMS version stub for WebView shape_detection / BarcodeDetector.
+            This device (Pi 4 / LineageOS rpi4_tv) ships no Google Play
+            Services. When a third-party provider iframe in the series tab
+            touches `window.BarcodeDetector` (typically via a CAPTCHA /
+            anti-bot check), Chromium's GPU process tries to bind the
+            BarcodeDetectionProvider → looks up `com.google.android.gms.version`
+            in this manifest → finds nothing → throws an UNCAUGHT
+            `GooglePlayServicesMissingManifestValueException` on the
+            InProcGpuThread, killing the whole app process (seen 2026-05-27
+            ~19:46 and 19:49 device time — FATAL EXCEPTION twice in a row).
+
+            Use the `@integer/google_play_services_version` resource
+            reference exactly as the Chromium error message suggests —
+            we define the resource ourselves in res/values/integers.xml
+            (the play-services-basement AAR is not on this app's
+            classpath, but defining our own integer with that name
+            works identically as far as the meta-data lookup is
+            concerned). The resource reference form guarantees the
+            value is encoded as an int in the binary AXML, and a
+            non-zero value (12451000) prevents GMS Basement's
+            "value==0 means missing" check from re-throwing the
+            same exception. v42 set value="0" as a literal and it
+            still crashed at runtime — value-as-string OR zero, either
+            way the GMS lookup failed. This form fixes both.
+        -->
+        <meta-data
+            android:name="com.google.android.gms.version"
+            android:value="@integer/google_play_services_version" />
     </application>
 
     <!-- Permissions -->

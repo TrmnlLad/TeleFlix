@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
@@ -14,11 +15,20 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.cache.factory import reset_cache, set_cache
-from app.cache.memory import MemoryCache
-from app.config import reset_settings_cache
-from app.http.client import close_clients, reset_clients_for_tests
-from app.profiles.models import Base as ProfilesBase
+# The IPTV slot code uses 0.0 as "never happened" for monotonic timestamps,
+# which reads as "long ago" only once the machine has been up for a while.
+# CI runners boot minutes before the tests run, so a few stale-age and
+# backoff tests failed there and passed on the long-running server. Shift the
+# clock the tests see so they never depend on the host's uptime. Done before
+# any app import, so every module sees the same clock.
+_host_monotonic = time.monotonic
+time.monotonic = lambda: _host_monotonic() + 1_000_000.0  # type: ignore[assignment]
+
+from app.cache.factory import reset_cache, set_cache  # noqa: E402
+from app.cache.memory import MemoryCache  # noqa: E402
+from app.config import reset_settings_cache  # noqa: E402
+from app.http.client import close_clients, reset_clients_for_tests  # noqa: E402
+from app.profiles.models import Base as ProfilesBase  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -165,3 +175,20 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     for item in items:
         if "e2e" in item.keywords and not _e2e_enabled():
             item.add_marker(skip_e2e)
+
+
+# Synthetic MPEG-TS body for IPTV segment-probe mocks (sync byte + padding).
+# Packet-aligned MPEG-TS: 0x47 sync byte every 188 bytes, like a real
+# segment. The proxy validates sync alignment (not just byte presence).
+LIVE_TS_PROBE_BODY = (b"\x47" + b"\x00" * 187) * 16
+
+
+def iptv_mock_upstream_segment(request: httpx.Request) -> httpx.Response | None:
+    """Return a range-friendly TS segment response for mock transports."""
+    if request.url.path.endswith(".ts") and "/hls/" in request.url.path:
+        return httpx.Response(
+            206,
+            content=LIVE_TS_PROBE_BODY,
+            headers={"content-type": "video/mp2t"},
+        )
+    return None

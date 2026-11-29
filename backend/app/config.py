@@ -40,6 +40,29 @@ class Settings(BaseSettings):
         ),
     )
 
+    cors_allowed_origin_regex: str = Field(
+        default=(
+            r"^https?://("
+            r"localhost|127\.0\.0\.1|\[::1\]|"
+            r"[A-Za-z0-9][A-Za-z0-9-]*\.local|"
+            r"10\.\d{1,3}\.\d{1,3}\.\d{1,3}|"
+            r"192\.168\.\d{1,3}\.\d{1,3}|"
+            r"172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}"
+            r")(:\d+)?$"
+        ),
+        description=(
+            "Regex of additionally-allowed origins, OR'd with the explicit list "
+            "above (Starlette checks the list first, then this). Default matches "
+            "loopback, any Bonjour *.local name, and any RFC1918 private address, "
+            "on any port. This is what keeps LAN devices working after the host's "
+            "DHCP lease or network changes: enumerating literal LAN IPs breaks the "
+            "moment the subnet does, which is exactly how the old 192.168.1.7 "
+            "entry went stale. Scope is private-LAN + loopback only — no public "
+            "origin can match, so this grants nothing to the internet at large. "
+            "Set to an empty string to disable and use only the explicit list."
+        ),
+    )
+
     tmdb_api_key: str = Field(
         default="",
         description="TMDB v4 read access token (Bearer). Required at runtime; empty is permitted "
@@ -47,7 +70,11 @@ class Settings(BaseSettings):
     )
     tmdb_base_url: str = Field(default="https://api.themoviedb.org/3")
 
-    vidfast_base_url: str = Field(default="https://vidfast.pro")
+    # vidfast.pro 301s to vidfast.vc (2026-08). Serving the embed from the
+    # final domain matters beyond latency: the iframe's permissions policy
+    # is origin-scoped, and a cross-origin redirect inside the frame is what
+    # broke the player's own fullscreen button.
+    vidfast_base_url: str = Field(default="https://vidfast.vc")
 
     http_timeout_s: float = Field(default=10.0, gt=0)
     max_concurrency_per_host: int = Field(default=8, gt=0)

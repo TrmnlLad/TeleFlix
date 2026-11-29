@@ -76,3 +76,12 @@ logs/
 
 # Local prompt drafts (owner workflow)
 *_PROMPT.md
+
+# Local runtime data and build outputs (never commit)
+*.db
+*.db-*
+*.apk
+certs/
+.cache/
+.wrangler/
+*.log

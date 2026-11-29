@@ -18,6 +18,7 @@ import { HlsPlayer } from "@/features/player/hls-player";
 import { NativeVodPlayer } from "@/features/player/native-vod-player";
 import { apiUrl } from "@/lib/api-base";
 import { isNative } from "@/lib/native";
+import { isIframeEmbedBlocked } from "@/lib/embed-origin";
 
 interface Props {
   type: "movie" | "series";
@@ -75,8 +76,10 @@ interface ResolveAndPlayProps {
 
 function ResolveAndPlay({ tmdbId, type, season, episode, backHref }: ResolveAndPlayProps) {
   // Default UX: iframe (fast, reliable, ads). User opts into ad-free explicitly,
-  // accepting the ~30-75s extraction wait.
-  const [adFree, setAdFree] = useState(false);
+  // accepting the ~30-75s extraction wait. Exception: when the page is served
+  // from a raw LAN IP, VidFast's iframe refuses to play (555), so start in
+  // ad-free mode. See lib/embed-origin.ts.
+  const [adFree, setAdFree] = useState(isIframeEmbedBlocked);
   const [bypassCache, setBypassCache] = useState(false);
   const resolve = useResolveTitle();
   const mutate = resolve.mutate;
@@ -206,8 +209,11 @@ function Player({
         // proven IPTV plugin path. apiUrl() wraps the backend's relative
         // /stream/{id}/playlist.m3u8 — same reason as the HlsPlayer
         // branch below.
+        // No key={selected.m3u8_url}: server-switch is handled in-place
+        // via switchNativeIptvSource inside NativeVodPlayer's src-change
+        // useEffect. Forcing a remount here defeats that and brings back
+        // the codec-teardown race on Pi 4.
         <NativeVodPlayer
-          key={selected.m3u8_url}
           src={selected.m3u8_url ?? ""}
           title={response.canonical_title}
           onFatalError={onRefreshSource}
@@ -215,7 +221,7 @@ function Player({
       ) : useHls && selected ? (
         // Browser dev path (pnpm dev). hls.js works fine with a real
         // mouse and the native <video controls> bar. apiUrl() prepends
-        // VITE_API_BASE so the relative /stream/{id}/playlist.m3u8
+        // VITE_FLIXPOP_BASE so the relative /stream/{id}/playlist.m3u8
         // resolves to the backend (in `pnpm dev` Vite also proxies, but
         // the helper is harmless either way).
         <HlsPlayer

@@ -21,8 +21,8 @@ from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.cache.factory import get_cache
 from app.config import get_settings
-from app.errors import IPTVError
-from app.iptv import prober
+from app.errors import IPTVError, IPTVUnavailable
+from app.iptv import prober, slot
 from app.iptv.client import get_xtream
 from app.iptv.models import AuthInfo, Category, LiveChannel
 from app.logging_config import get_logger
@@ -41,6 +41,34 @@ _TTL_IMAGE_S = 7 * 24 * 60 * 60
 _IMAGE_MAX_BYTES = 1 * 1024 * 1024
 _IMAGE_TIMEOUT_S = 10.0
 _FEATURED_DEFAULT_CAT_IDS = ("151", "152")  # LAT| MEXICO + LAT| ARGENTINA
+
+
+def _primary_account_cooldown_s() -> float | None:
+    """Seconds remaining on a real provider rate-limit cooldown."""
+    settings = get_settings()
+    if not settings.accounts:
+        return None
+    account_id = settings.accounts[0].id
+    if slot.limit_streak(account_id) == 0:
+        return None
+    cooling, remaining = slot.is_account_in_cooldown(account_id)
+    return remaining if cooling else None
+
+
+def _raise_metadata_cooling() -> None:
+    remaining = _primary_account_cooldown_s()
+    if remaining is None:
+        return
+    raise IPTVUnavailable(
+        "IPTV metadata temporarily paused while the provider session counter "
+        "decays from a recent stream rate-limit. Cached data still serves; "
+        "retry shortly.",
+        details={
+            "reason": "metadata_paused_for_session_decay",
+            "circuit_open": True,
+            "retry_after_s": round(remaining + 2.0, 1),
+        },
+    )
 
 
 # /iptv/profiles was deleted in Bigplans4 — replaced by GET /profiles
@@ -67,6 +95,7 @@ async def iptv_auth() -> AuthInfo:
     cached = await cache.get("iptv:auth")
     if cached is not None:
         return AuthInfo.model_validate(cached)
+    _raise_metadata_cooling()
     info = await get_xtream().auth()
     await cache.set("iptv:auth", info.model_dump(mode="json"), ttl=_TTL_AUTH_S)
     return info
@@ -94,6 +123,7 @@ async def iptv_categories(
     cached = await cache.get(key)
     if cached is not None:
         return [Category.model_validate(c) for c in cached]
+    _raise_metadata_cooling()
     if type == "live":
         cats = await get_xtream().live_categories()
     else:
@@ -126,6 +156,7 @@ async def iptv_live(
     cached = await cache.get(key)
     if cached is not None:
         return [LiveChannel.model_validate(c) for c in cached]
+    _raise_metadata_cooling()
     chans = await get_xtream().live_streams(category_id=category_id)
     await cache.set(key, [c.model_dump(mode="json") for c in chans], ttl=_TTL_LIVE_S)
     return chans
@@ -153,6 +184,7 @@ async def iptv_featured(
     cached = await cache.get(key)
     if cached is not None:
         return [LiveChannel.model_validate(c) for c in cached]
+    _raise_metadata_cooling()
     out: list[LiveChannel] = []
     seen: set[int] = set()
     per_cat = max(1, limit // len(_FEATURED_DEFAULT_CAT_IDS))

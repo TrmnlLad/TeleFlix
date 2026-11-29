@@ -1,42 +1,47 @@
-# TeleFlix Backend
+# FlixPop Scraper
 
-FastAPI service that:
-- Resolves a TMDB title → embeddable VidFast.pro URL (and extracts a direct m3u8 from it).
-- Proxies Xtream-Codes IPTV streams through a multi-account slot pool.
-- Manages user profiles persisted in SQLite.
+Resolves a movie/series title (+ season/episode for TV) to an embeddable VidFast.pro URL.
 
-For setup and full architecture, see the [root README](../README.md).
+Spec: [`../docs/scraper-spec.md`](../docs/scraper-spec.md).
 
-## Layout
-
-```
-app/
-  api/            HTTP routers (resolve, iptv, profiles, health, stream proxies)
-  iptv/           Xtream-Codes client, slot pool, EPG, prefetch
-  extractors/     Patchright-based VidFast m3u8 extractor
-  resolvers/      TMDB + VidFast title resolution
-  profiles/       User-profile DB + reconciliation
-  middleware/     CORS, rate-limit, request id, error envelope
-  cache/          Redis or in-process cache
-  config.py       pydantic-settings (reads .env)
-migrations/       Alembic migrations (run automatically on startup)
-tests/            Unit + integration; e2e gated by RUN_E2E=1
-scripts/          One-off probes / recon utilities
-```
-
-## Common commands
+## Quick start
 
 ```bash
-make install       # uv sync
-make dev           # uvicorn on :8001 with reload
-make test          # pytest
-make check         # lint + typecheck + test
-make openapi       # dump openapi.json (frontend uses this for codegen)
+cp .env.example .env
+# put your TMDB v4 read access token in TMDB_API_KEY
+uv sync
+make dev          # http://localhost:8001
 ```
 
 OpenAPI / Swagger UI: <http://localhost:8001/docs>
 
-## Configuration
+## Resolve example
 
-Every env var is documented in [`.env.example`](./.env.example). The minimum
-to start is `TMDB_API_KEY`; IPTV is opt-in via `IPTV_ENABLED=true`.
+```bash
+curl -X POST http://localhost:8001/resolve \
+  -H 'content-type: application/json' \
+  -d '{"title":"Brooklyn Nine-Nine","type":"series","season":3,"episode":1}'
+```
+
+## Endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/resolve` | Resolve title → VidFast page URL |
+| `GET` | `/healthz` | Liveness |
+| `GET` | `/readyz` | Readiness incl. Redis + upstream reachability |
+| `GET` | `/version` | Build metadata |
+
+## Development
+
+```bash
+make check        # lint + typecheck + test
+make test         # pytest only
+make openapi      # dump openapi.json for frontend codegen
+```
+
+E2E smoke tests against real upstreams are gated:
+
+```bash
+RUN_E2E=1 uv run pytest -m e2e
+```

@@ -2,16 +2,34 @@
 
 from __future__ import annotations
 
-import asyncio
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from pathlib import Path
+# CRITICAL: load .env into os.environ BEFORE any other app module imports.
+# Pydantic-settings reads .env into its own Settings object, but lots of
+# our newer code (cf_proxy, browser_pool_nodriver) checks os.environ
+# directly. Without this, `TELEFLIX_CF_PROXY` and `TELEFLIX_USE_NODRIVER`
+# silently default to "off" even when set in .env.
+from dotenv import load_dotenv as _load_dotenv
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+_load_dotenv()  # noqa: E402
+
+import asyncio  # noqa: E402
+from collections.abc import AsyncIterator  # noqa: E402
+from contextlib import asynccontextmanager  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from fastapi import FastAPI  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from app import __version__
-from app.api import health, iptv, iptv_stream_proxy, resolve, stream_proxy
+from app.api import (
+    cuevana,
+    cuevana_stream_proxy,
+    health,
+    iptv,
+    iptv_stream_proxy,
+    repelisplus,
+    resolve,
+    stream_proxy,
+)
 from app.config import get_settings
 from app.extractors import browser_pool
 from app.http.client import close_clients
@@ -94,11 +112,30 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     if settings.iptv_enabled:
         await iptv_slot.start_reaper()
         await iptv_epg_watcher.start()
+
+    # Reap extractor Chromiums stranded by a previous run. The lifespan
+    # shutdown below closes them on a clean stop, but this backend is
+    # normally redeployed with `launchctl kickstart -k` (SIGKILL), and a
+    # crash has the same effect — each orphan keeps ~6 renderers alive AND
+    # keeps running ad JS that spawns visible popup windows. Matching is
+    # restricted to our own temp profile dirs; see browser_reaper docstring.
+    from app.extractors import browser_reaper
+
+    browser_reaper.kill_orphans(reason="startup")
+
     try:
         yield
     finally:
         await close_clients()
         await browser_pool.shutdown()
+        # nodriver pool — only spun up when TELEFLIX_USE_NODRIVER=1.
+        # The shutdown is a safe no-op when the pool was never started.
+        from app.extractors import browser_pool_nodriver
+        await browser_pool_nodriver.shutdown()
+        # Backstop: if either pool's graceful close hung or the browser had
+        # already been orphaned, make sure nothing of ours outlives us.
+        browser_reaper.kill_orphans(reason="shutdown")
+        await cuevana.close_client()
         await iptv_epg_watcher.stop()
         await iptv_slot.stop_reaper()
         await iptv_client.close_metadata_client()
@@ -114,7 +151,7 @@ def create_app() -> FastAPI:
         title="TeleFlix Scraper",
         description=(
             "Resolves a movie or series title (+ season/episode for TV) to an embeddable "
-            "VidFast.pro URL, plus IPTV (Live TV / EPG) endpoints when enabled."
+            "VidFast.pro URL. See docs/scraper-spec.md for the full contract."
         ),
         version=__version__,
         lifespan=lifespan,
@@ -140,6 +177,11 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_allowed_origins_list,
+        # OR'd with the list above. Covers every LAN origin the host can be
+        # reached at (any RFC1918 address, *.local, loopback, any port) so a new
+        # DHCP lease or a different Wi-Fi network doesn't require a config edit.
+        # `or None` keeps Starlette's "no regex" path when the setting is blank.
+        allow_origin_regex=settings.cors_allowed_origin_regex or None,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-Teleflix-Profile"],
@@ -156,6 +198,9 @@ def create_app() -> FastAPI:
     app.include_router(resolve.router)
     app.include_router(health.router)
     app.include_router(stream_proxy.router)
+    app.include_router(cuevana.router)
+    app.include_router(cuevana_stream_proxy.router)
+    app.include_router(repelisplus.router)
     # Profile + accounts routes mount unconditionally so the frontend
     # gate has a working /profiles endpoint regardless of IPTV state.
     # The wizard's account dropdown uses the legacy single-account

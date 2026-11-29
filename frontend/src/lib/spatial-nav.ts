@@ -63,12 +63,22 @@ function arrowKeyToDir(key: string): Dir | null {
 function isVisible(el: HTMLElement): boolean {
   if (el.hidden) return false;
   if ("disabled" in el && (el as HTMLInputElement).disabled) return false;
-  const rect = el.getBoundingClientRect();
+  let rect: DOMRect;
+  try {
+    rect = el.getBoundingClientRect();
+  } catch {
+    return false;
+  }
   if (rect.width === 0 || rect.height === 0) return false;
   // Off-screen above/below entire document is fine (we'll scrollIntoView),
   // but elements with display:none / visibility:hidden / 0 opacity should
   // not receive focus.
-  const style = window.getComputedStyle(el);
+  let style: CSSStyleDeclaration;
+  try {
+    style = window.getComputedStyle(el);
+  } catch {
+    return false;
+  }
   if (style.visibility === "hidden" || style.display === "none") return false;
   if (parseFloat(style.opacity || "1") === 0) return false;
   // Disqualify focusables nested inside an aria-hidden="true" ancestor.
@@ -81,7 +91,11 @@ function isVisible(el: HTMLElement): boolean {
   // navbar link, focus burns on an invisible button, the user sees
   // nothing happen, and the search field two screens further down is
   // never reachable.
-  if (el.closest('[aria-hidden="true"]')) return false;
+  try {
+    if (el.closest('[aria-hidden="true"]')) return false;
+  } catch {
+    return false;
+  }
   return true;
 }
 
