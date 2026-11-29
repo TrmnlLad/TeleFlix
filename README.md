@@ -392,3 +392,7 @@ This is a personal-use tool. **You** are responsible for the IPTV provider crede
 ## License
 
 [MIT](./LICENSE).
+
+## Deploying
+
+Merges to `main` deploy to the home server automatically once CI passes. See [deploy/README.md](deploy/README.md).
