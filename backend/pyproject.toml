@@ -27,6 +27,8 @@ dependencies = [
     "curl-cffi>=0.15.0",
     "tls-client>=1.0.1",
     "nodriver>=0.50.3",
+    "prometheus-client>=0.21",
+    "psutil>=6.1",
 ]
 
 [dependency-groups]

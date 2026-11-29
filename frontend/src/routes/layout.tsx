@@ -57,6 +57,11 @@ const NAV_ITEMS: NavItem[] = [
     label: "Live",
     isActive: (loc) => loc.pathname.startsWith("/live"),
   },
+  {
+    to: "/lab",
+    label: "GPU Lab",
+    isActive: (loc) => loc.pathname.startsWith("/lab"),
+  },
 ];
 
 export function Layout(): ReactNode {

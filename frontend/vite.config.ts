@@ -56,6 +56,8 @@ const proxy = {
   "/profiles": opts,
   "/accounts": opts,
   "/repelisplus": opts,
+  "/transcode": opts,
+  "/metrics": opts,
   [CUEVANA_SPA_AWARE]: opts,
 };
 

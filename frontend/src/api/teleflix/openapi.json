@@ -113,6 +113,1140 @@
         }
       }
     },
+    "/cuevana/search": {
+      "get": {
+        "tags": [
+          "cuevana"
+        ],
+        "summary": "Search the cuevana3 Spanish catalog",
+        "operationId": "cuevana_search",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuevanaSearchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cuevana/trending": {
+      "get": {
+        "tags": [
+          "cuevana"
+        ],
+        "summary": "Trending Spanish titles (cuevana3 tendencias)",
+        "operationId": "cuevana_trending",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuevanaListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cuevana/movies": {
+      "get": {
+        "tags": [
+          "cuevana"
+        ],
+        "summary": "Browse Spanish movies catalog (cuevana3 moviespage)",
+        "operationId": "cuevana_movies",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuevanaListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cuevana/series": {
+      "get": {
+        "tags": [
+          "cuevana"
+        ],
+        "summary": "Browse Spanish series catalog (cuevana3 seriespage)",
+        "operationId": "cuevana_series",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuevanaListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cuevana/title/{post_id}/episodes": {
+      "get": {
+        "tags": [
+          "cuevana"
+        ],
+        "summary": "Episode list for a series (numbered by snum/enum)",
+        "operationId": "cuevana_episodes",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Post Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuevanaEpisodesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cuevana/title/{post_id}/embed": {
+      "get": {
+        "tags": [
+          "cuevana"
+        ],
+        "summary": "Movie player embeds (use the per-episode endpoint for series)",
+        "description": "Returns provider embed URLs for a MOVIE. For movies cuevana returns doo.lat/fakeplayer.php wrappers that handle freshness + referer internally. For SERIES, the /player/{id} endpoint returns stale S01E01 URLs \u2014 callers MUST use /title/{id}/episode/{season}/{episode}/embed for series playback instead.",
+        "operationId": "cuevana_embed",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Post Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional audio filter.",
+              "title": "Lang"
+            },
+            "description": "Optional audio filter."
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Cuevana path for the title (for fallback URL).",
+              "title": "Path"
+            },
+            "description": "Cuevana path for the title (for fallback URL)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuevanaEmbedResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cuevana/title/{post_id}/episode/{season}/{episode}/embed": {
+      "get": {
+        "tags": [
+          "cuevana"
+        ],
+        "summary": "Per-episode embeds for a series episode (live URLs)",
+        "description": "Hits cuevana's /episode/{post_id}/{season}/{episode} REST endpoint, which returns FRESH per-episode provider URLs. The series-level /player/{id} endpoint returns stale S01E01 URLs (often 404) \u2014 this is the only reliable path for series playback.",
+        "operationId": "cuevana_episode_embed",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Post Id"
+            }
+          },
+          {
+            "name": "season",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Season"
+            }
+          },
+          {
+            "name": "episode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Episode"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional audio filter.",
+              "title": "Lang"
+            },
+            "description": "Optional audio filter."
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Cuevana path (for fallback URL).",
+              "title": "Path"
+            },
+            "description": "Cuevana path (for fallback URL)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuevanaEmbedResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cuevana/title/{post_id}/resolve": {
+      "get": {
+        "tags": [
+          "cuevana"
+        ],
+        "summary": "Ad-free playback \u2014 extracts a direct stream URL for a movie",
+        "operationId": "cuevana_resolve",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Post Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          },
+          {
+            "name": "preferred",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Preferred provider name.",
+              "title": "Preferred"
+            },
+            "description": "Preferred provider name."
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Cuevana title path (/peliculas-online/...).",
+              "title": "Path"
+            },
+            "description": "Cuevana title path (/peliculas-online/...)."
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Movie title \u2014 used to search repelisplus.buzz if cuevana has zero embeds.",
+              "title": "Title"
+            },
+            "description": "Movie title \u2014 used to search repelisplus.buzz if cuevana has zero embeds."
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Release year (disambiguates repelisplus matches).",
+              "title": "Year"
+            },
+            "description": "Release year (disambiguates repelisplus matches)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuevanaResolveResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cuevana/title/{post_id}/episode/{season}/{episode}/resolve": {
+      "get": {
+        "tags": [
+          "cuevana"
+        ],
+        "summary": "Ad-free playback \u2014 extracts a direct stream URL for a series episode",
+        "operationId": "cuevana_episode_resolve",
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Post Id"
+            }
+          },
+          {
+            "name": "season",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Season"
+            }
+          },
+          {
+            "name": "episode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Episode"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          },
+          {
+            "name": "preferred",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Preferred"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Path"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Series title \u2014 used to search repelisplus.buzz if cuevana returns empty embeds for this episode.",
+              "title": "Title"
+            },
+            "description": "Series title \u2014 used to search repelisplus.buzz if cuevana returns empty embeds for this episode."
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CuevanaResolveResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/repelisplus/embed": {
+      "get": {
+        "tags": [
+          "repelisplus"
+        ],
+        "summary": "Iframe-player embeds from repelisplus (cuevana fallback)",
+        "operationId": "repelisplus_embed",
+        "parameters": [
+          {
+            "name": "title",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Title"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "movie",
+                "series"
+              ],
+              "type": "string",
+              "title": "Type"
+            }
+          },
+          {
+            "name": "season",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Season"
+            }
+          },
+          {
+            "name": "episode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Episode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepelisplusEmbedsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/repelisplus/episodes": {
+      "get": {
+        "tags": [
+          "repelisplus"
+        ],
+        "summary": "Complete season/episode index for a series (cuevana alternative)",
+        "description": "Alternative episode index for a series.\n\ncuevana3's index is incomplete for some shows \u2014 \"La familia P. Luche\"\nlists 11 episodes with large gaps there vs 81 complete here. The frontend\nexposes both and lets the user choose, rather than silently picking one.",
+        "operationId": "repelisplus_episodes",
+        "parameters": [
+          {
+            "name": "title",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Title"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PelisplushdEpisodesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/repelisplus/resolve": {
+      "get": {
+        "tags": [
+          "repelisplus"
+        ],
+        "summary": "Ad-free extraction from repelisplus (cuevana fallback)",
+        "operationId": "repelisplus_resolve",
+        "parameters": [
+          {
+            "name": "title",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Title"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "movie",
+                "series"
+              ],
+              "type": "string",
+              "title": "Type"
+            }
+          },
+          {
+            "name": "season",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Season"
+            }
+          },
+          {
+            "name": "episode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Episode"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepelisplusResolveResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profiles": {
+      "get": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "List all profiles, most-recently-used first",
+        "operationId": "profiles_list",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProfileResponse"
+                  },
+                  "type": "array",
+                  "title": "Response Profiles List"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "Create a new profile",
+        "operationId": "profiles_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profiles/{profile_id}": {
+      "patch": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "Update profile fields (partial)",
+        "operationId": "profiles_update",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "Delete a profile",
+        "operationId": "profiles_delete",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/profiles/{profile_id}/touch": {
+      "post": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "Bump last_used_at for the picker's recency ordering",
+        "operationId": "profiles_touch",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/public": {
+      "get": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "List configured Xtream accounts (id + label only \u2014 credentials stripped)",
+        "operationId": "accounts_public_list",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublicAccount"
+                  },
+                  "type": "array",
+                  "title": "Response Accounts Public List"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/iptv/auth": {
       "get": {
         "tags": [
@@ -408,6 +1542,24 @@
             }
           },
           {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Profile id alternative for clients that can't set request headers \u2014 e.g. hls.js / ExoPlayer fetching the m3u8 with their own internal HTTP loader, where the URL travels but the X-Teleflix-Profile header doesn't. Frontend bakes this into the player src URL so internal m3u8 refreshes carry the profile across with the URL itself.",
+              "title": "Profile"
+            },
+            "description": "Profile id alternative for clients that can't set request headers \u2014 e.g. hls.js / ExoPlayer fetching the m3u8 with their own internal HTTP loader, where the URL travels but the X-Teleflix-Profile header doesn't. Frontend bakes this into the player src URL so internal m3u8 refreshes carry the profile across with the URL itself."
+          },
+          {
             "name": "X-Teleflix-Profile",
             "in": "header",
             "required": false,
@@ -453,6 +1605,88 @@
         }
       }
     },
+    "/iptv/stream/hls/{session_id}.m3u8": {
+      "get": {
+        "tags": [
+          "iptv"
+        ],
+        "summary": "HLS manifest refresh for an existing session (no slot acquire)",
+        "description": "Player-facing manifest URL after the initial acquire. Refreshes the upstream token via CDN cache / optional re-auth WITHOUT calling slot.acquire again \u2014 prevents every ExoPlayer/hls.js manifest poll from re-entering the acquire path and hammering the provider.",
+        "operationId": "iptv_stream_hls_playlist",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Profile id alternative for clients that can't set request headers \u2014 e.g. hls.js / ExoPlayer fetching the m3u8 with their own internal HTTP loader, where the URL travels but the X-Teleflix-Profile header doesn't. Frontend bakes this into the player src URL so internal m3u8 refreshes carry the profile across with the URL itself.",
+              "title": "Profile"
+            },
+            "description": "Profile id alternative for clients that can't set request headers \u2014 e.g. hls.js / ExoPlayer fetching the m3u8 with their own internal HTTP loader, where the URL travels but the X-Teleflix-Profile header doesn't. Frontend bakes this into the player src URL so internal m3u8 refreshes carry the profile across with the URL itself."
+          },
+          {
+            "name": "X-Teleflix-Profile",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Teleflix-Profile"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/vnd.apple.mpegurl": {}
+            }
+          },
+          "409": {
+            "description": "Provider rate-limit cooldown"
+          },
+          "410": {
+            "description": "Session expired \u2014 re-acquire via /stream/live"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/iptv/stream/release/{session_id}": {
       "post": {
         "tags": [
@@ -470,6 +1704,24 @@
               "type": "string",
               "title": "Session Id"
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Profile id alternative for clients that can't set request headers \u2014 e.g. hls.js / ExoPlayer fetching the m3u8 with their own internal HTTP loader, where the URL travels but the X-Teleflix-Profile header doesn't. Frontend bakes this into the player src URL so internal m3u8 refreshes carry the profile across with the URL itself.",
+              "title": "Profile"
+            },
+            "description": "Profile id alternative for clients that can't set request headers \u2014 e.g. hls.js / ExoPlayer fetching the m3u8 with their own internal HTTP loader, where the URL travels but the X-Teleflix-Profile header doesn't. Frontend bakes this into the player src URL so internal m3u8 refreshes carry the profile across with the URL itself."
           },
           {
             "name": "X-Teleflix-Profile",
@@ -522,6 +1774,24 @@
               "type": "string",
               "title": "Session Id"
             }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Profile id alternative for clients that can't set request headers \u2014 e.g. hls.js / ExoPlayer fetching the m3u8 with their own internal HTTP loader, where the URL travels but the X-Teleflix-Profile header doesn't. Frontend bakes this into the player src URL so internal m3u8 refreshes carry the profile across with the URL itself.",
+              "title": "Profile"
+            },
+            "description": "Profile id alternative for clients that can't set request headers \u2014 e.g. hls.js / ExoPlayer fetching the m3u8 with their own internal HTTP loader, where the URL travels but the X-Teleflix-Profile header doesn't. Frontend bakes this into the player src URL so internal m3u8 refreshes carry the profile across with the URL itself."
           },
           {
             "name": "X-Teleflix-Profile",
@@ -987,53 +2257,34 @@
         }
       }
     },
-    "/profiles": {
+    "/transcode/capabilities": {
       "get": {
         "tags": [
-          "profiles"
+          "transcode"
         ],
-        "summary": "List all profiles, most-recently-used first",
-        "operationId": "profiles_list",
+        "summary": "Capabilities",
+        "operationId": "transcode_capabilities",
+        "parameters": [
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Refresh"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ProfileResponse"
-                  },
-                  "type": "array",
-                  "title": "Response Profiles List"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "profiles"
-        ],
-        "summary": "Create a new profile",
-        "operationId": "profiles_create",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProfileCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProfileResponse"
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Transcode Capabilities"
                 }
               }
             }
@@ -1051,41 +2302,118 @@
         }
       }
     },
-    "/profiles/{profile_id}": {
-      "patch": {
+    "/transcode/stats": {
+      "get": {
         "tags": [
-          "profiles"
+          "transcode"
         ],
-        "summary": "Update profile fields (partial)",
-        "operationId": "profiles_update",
-        "parameters": [
-          {
-            "name": "profile_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Profile Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ProfileUpdate"
-              }
-            }
-          }
-        },
+        "summary": "Stats",
+        "operationId": "transcode_stats",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProfileResponse"
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Transcode Stats"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transcode/sessions": {
+      "get": {
+        "tags": [
+          "transcode"
+        ],
+        "summary": "List Sessions",
+        "operationId": "transcode_sessions_list",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionOut"
+                  },
+                  "type": "array",
+                  "title": "Response Transcode Sessions List"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "transcode"
+        ],
+        "summary": "Create Session",
+        "operationId": "transcode_sessions_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transcode/sessions/{session_id}": {
+      "get": {
+        "tags": [
+          "transcode"
+        ],
+        "summary": "Get Session",
+        "operationId": "transcode_sessions_get",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
                 }
               }
             }
@@ -1104,91 +2432,62 @@
       },
       "delete": {
         "tags": [
-          "profiles"
+          "transcode"
         ],
-        "summary": "Delete a profile",
-        "operationId": "profiles_delete",
+        "summary": "Stop Session",
+        "operationId": "transcode_sessions_stop",
         "parameters": [
           {
-            "name": "profile_id",
+            "name": "session_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Profile Id"
+              "title": "Session Id"
             }
           }
         ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/profiles/{profile_id}/touch": {
-      "post": {
-        "tags": [
-          "profiles"
-        ],
-        "summary": "Bump last_used_at for the picker's recency ordering",
-        "operationId": "profiles_touch",
-        "parameters": [
-          {
-            "name": "profile_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Profile Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/accounts/public": {
-      "get": {
-        "tags": [
-          "profiles"
-        ],
-        "summary": "List configured Xtream accounts (id + label only \u2014 credentials stripped)",
-        "operationId": "accounts_public_list",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PublicAccount"
-                  },
-                  "type": "array",
-                  "title": "Response Accounts Public List"
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transcode/benchmarks/latest": {
+      "get": {
+        "tags": [
+          "transcode"
+        ],
+        "summary": "Latest Benchmark",
+        "description": "This machine's latest report, else the GPU worker's.",
+        "operationId": "transcode_benchmark_latest",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Transcode Benchmark Latest"
                 }
               }
             }
@@ -1334,6 +2633,380 @@
           "category_name"
         ],
         "title": "Category"
+      },
+      "CuevanaEmbed": {
+        "properties": {
+          "server": {
+            "type": "string",
+            "title": "Server"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality"
+          },
+          "audio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "server",
+          "url"
+        ],
+        "title": "CuevanaEmbed"
+      },
+      "CuevanaEmbedResponse": {
+        "properties": {
+          "embeds": {
+            "items": {
+              "$ref": "#/components/schemas/CuevanaEmbed"
+            },
+            "type": "array",
+            "title": "Embeds"
+          },
+          "recommended_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Url"
+          },
+          "cuevana_iframe_url": {
+            "type": "string",
+            "title": "Cuevana Iframe Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "embeds",
+          "cuevana_iframe_url"
+        ],
+        "title": "CuevanaEmbedResponse"
+      },
+      "CuevanaEpisode": {
+        "properties": {
+          "season_number": {
+            "type": "integer",
+            "title": "Season Number"
+          },
+          "episode_number": {
+            "type": "integer",
+            "title": "Episode Number"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overview"
+          },
+          "runtime_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runtime Minutes"
+          },
+          "still_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Still Url"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug",
+            "description": "Episode URL slug on cuevana3 \u2014 used for per-episode iframe playback."
+          }
+        },
+        "type": "object",
+        "required": [
+          "season_number",
+          "episode_number",
+          "name",
+          "slug"
+        ],
+        "title": "CuevanaEpisode"
+      },
+      "CuevanaEpisodesResponse": {
+        "properties": {
+          "series_post_id": {
+            "type": "integer",
+            "title": "Series Post Id"
+          },
+          "total_episodes": {
+            "type": "integer",
+            "title": "Total Episodes"
+          },
+          "seasons": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/CuevanaEpisode"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Seasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "series_post_id",
+          "total_episodes",
+          "seasons"
+        ],
+        "title": "CuevanaEpisodesResponse"
+      },
+      "CuevanaGenre": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "CuevanaGenre"
+      },
+      "CuevanaItem": {
+        "properties": {
+          "post_id": {
+            "type": "integer",
+            "title": "Post Id",
+            "description": "cuevana3 post identifier \u2014 used in subsequent calls."
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "movie",
+              "series"
+            ],
+            "title": "Type"
+          },
+          "cuevana_path": {
+            "type": "string",
+            "title": "Cuevana Path",
+            "description": "Path on cuevana3.sc (no host) \u2014 used for iframe playback."
+          },
+          "poster_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poster Url"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "genres": {
+            "items": {
+              "$ref": "#/components/schemas/CuevanaGenre"
+            },
+            "type": "array",
+            "title": "Genres",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "post_id",
+          "title",
+          "type",
+          "cuevana_path"
+        ],
+        "title": "CuevanaItem",
+        "description": "One title (movie or series) in any list response."
+      },
+      "CuevanaListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CuevanaItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages"
+          },
+          "total_items": {
+            "type": "integer",
+            "title": "Total Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "total_pages",
+          "total_items"
+        ],
+        "title": "CuevanaListResponse"
+      },
+      "CuevanaResolveResponse": {
+        "properties": {
+          "stream_url": {
+            "type": "string",
+            "title": "Stream Url",
+            "description": "Relative URL on our backend \u2014 /cuevana/stream/{id}/playlist.m3u8 for HLS or /cuevana/stream/{id}/segment for mp4."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "hls",
+              "mp4"
+            ],
+            "title": "Kind"
+          },
+          "provider_used": {
+            "type": "string",
+            "title": "Provider Used",
+            "description": "Provider whose extractor produced the URL."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "cuevana",
+              "repelisplus"
+            ],
+            "title": "Source",
+            "description": "Which upstream source actually served \u2014 cuevana3 by default; repelisplus is the empty-cuevana fallback.",
+            "default": "cuevana"
+          },
+          "upstream_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream Host",
+            "description": "Hostname of the captured upstream CDN (e.g. playnixes.com) \u2014 surfaces the actual source for UI attribution."
+          },
+          "providers_tried": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Providers Tried"
+          },
+          "cached": {
+            "type": "boolean",
+            "title": "Cached",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "stream_url",
+          "kind",
+          "provider_used"
+        ],
+        "title": "CuevanaResolveResponse",
+        "description": "Ad-free playback response \u2014 points at our proxy, headers are\nhandled server-side. `stream_url` is relative; the frontend\nprepends its API base."
+      },
+      "CuevanaSearchResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CuevanaItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "CuevanaSearchResponse"
       },
       "EpgHealthResponse": {
         "properties": {
@@ -1661,6 +3334,114 @@
         ],
         "title": "NowEnvelope"
       },
+      "PelisplushdEpisode": {
+        "properties": {
+          "season_number": {
+            "type": "integer",
+            "title": "Season Number"
+          },
+          "episode_number": {
+            "type": "integer",
+            "title": "Episode Number"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "overview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overview"
+          },
+          "runtime_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runtime Minutes"
+          },
+          "still_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Still Url"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          }
+        },
+        "type": "object",
+        "required": [
+          "season_number",
+          "episode_number"
+        ],
+        "title": "PelisplushdEpisode"
+      },
+      "PelisplushdEpisodesResponse": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": "pelisplushd"
+          },
+          "series_url": {
+            "type": "string",
+            "title": "Series Url"
+          },
+          "total_episodes": {
+            "type": "integer",
+            "title": "Total Episodes"
+          },
+          "seasons": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/PelisplushdEpisode"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Seasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "series_url",
+          "total_episodes",
+          "seasons"
+        ],
+        "title": "PelisplushdEpisodesResponse",
+        "description": "Mirrors CuevanaEpisodesResponse: `seasons` is a list of per-season\nlists so the frontend can render tabs without regrouping."
+      },
       "ProfileCreate": {
         "properties": {
           "name": {
@@ -1670,7 +3451,14 @@
             "title": "Name"
           },
           "account_id": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Account Id"
           },
           "avatar_color": {
@@ -1708,7 +3496,6 @@
         "type": "object",
         "required": [
           "name",
-          "account_id",
           "avatar_color"
         ],
         "title": "ProfileCreate"
@@ -2021,6 +3808,147 @@
         ],
         "title": "ReadinessResponse"
       },
+      "RepelisplusEmbed": {
+        "properties": {
+          "server": {
+            "type": "string",
+            "title": "Server"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality"
+          },
+          "audio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "server",
+          "url"
+        ],
+        "title": "RepelisplusEmbed"
+      },
+      "RepelisplusEmbedsResponse": {
+        "properties": {
+          "embeds": {
+            "items": {
+              "$ref": "#/components/schemas/RepelisplusEmbed"
+            },
+            "type": "array",
+            "title": "Embeds"
+          },
+          "recommended_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Url"
+          },
+          "iframe_url": {
+            "type": "string",
+            "title": "Iframe Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "embeds",
+          "iframe_url"
+        ],
+        "title": "RepelisplusEmbedsResponse"
+      },
+      "RepelisplusResolveResponse": {
+        "properties": {
+          "stream_url": {
+            "type": "string",
+            "title": "Stream Url"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "hls",
+              "mp4"
+            ],
+            "title": "Kind"
+          },
+          "provider_used": {
+            "type": "string",
+            "title": "Provider Used",
+            "default": "repelisplus"
+          },
+          "source": {
+            "type": "string",
+            "const": "repelisplus",
+            "title": "Source",
+            "default": "repelisplus"
+          },
+          "upstream_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream Host"
+          },
+          "providers_tried": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Providers Tried",
+            "default": []
+          },
+          "cached": {
+            "type": "boolean",
+            "title": "Cached",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "stream_url",
+          "kind"
+        ],
+        "title": "RepelisplusResolveResponse",
+        "description": "Same shape as CuevanaResolveResponse for drop-in playback."
+      },
       "ResolveRequest": {
         "properties": {
           "title": {
@@ -2293,6 +4221,236 @@
         "title": "ServerInfo",
         "description": "One distinct VidFast server stream. Each carries its own playable proxy URL \u2014\nthe frontend keeps the full list and switches between them client-side."
       },
+      "SessionCreate": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceIn"
+          },
+          "ladder": {
+            "type": "string",
+            "enum": [
+              "1080p",
+              "720p",
+              "480p",
+              "abr"
+            ],
+            "title": "Ladder",
+            "default": "720p"
+          },
+          "encoder": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Encoder",
+            "description": "auto | gpu | cpu | an ffmpeg encoder name",
+            "default": "auto"
+          },
+          "codec": {
+            "type": "string",
+            "enum": [
+              "h264",
+              "hevc",
+              "av1"
+            ],
+            "title": "Codec",
+            "default": "h264"
+          },
+          "node": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "local",
+              "remote"
+            ],
+            "title": "Node",
+            "description": "Where to run it. auto = the remote GPU worker when the request wants NVENC and this machine has none.",
+            "default": "auto"
+          }
+        },
+        "type": "object",
+        "title": "SessionCreate"
+      },
+      "SessionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "node": {
+            "type": "string",
+            "title": "Node",
+            "default": "local"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "encoder": {
+            "type": "string",
+            "title": "Encoder"
+          },
+          "family": {
+            "type": "string",
+            "title": "Family"
+          },
+          "gpu": {
+            "type": "boolean",
+            "title": "Gpu"
+          },
+          "codec": {
+            "type": "string",
+            "title": "Codec"
+          },
+          "ladder": {
+            "type": "string",
+            "title": "Ladder"
+          },
+          "renditions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Renditions"
+          },
+          "pipeline": {
+            "type": "string",
+            "title": "Pipeline"
+          },
+          "playlist": {
+            "type": "string",
+            "title": "Playlist"
+          },
+          "created_at": {
+            "type": "number",
+            "title": "Created At"
+          },
+          "uptime_s": {
+            "type": "number",
+            "title": "Uptime S"
+          },
+          "fps": {
+            "type": "number",
+            "title": "Fps"
+          },
+          "speed": {
+            "type": "number",
+            "title": "Speed"
+          },
+          "frames": {
+            "type": "integer",
+            "title": "Frames"
+          },
+          "dropped_frames": {
+            "type": "integer",
+            "title": "Dropped Frames"
+          },
+          "bitrate_kbps": {
+            "type": "number",
+            "title": "Bitrate Kbps"
+          },
+          "cpu_percent": {
+            "type": "number",
+            "title": "Cpu Percent"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "status",
+          "error",
+          "encoder",
+          "family",
+          "gpu",
+          "codec",
+          "ladder",
+          "renditions",
+          "pipeline",
+          "playlist",
+          "created_at",
+          "uptime_s",
+          "fps",
+          "speed",
+          "frames",
+          "dropped_frames",
+          "bitrate_kbps",
+          "cpu_percent",
+          "attempts"
+        ],
+        "title": "SessionOut"
+      },
+      "SourceIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "demo",
+              "media",
+              "url"
+            ],
+            "title": "Kind",
+            "default": "demo"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "url: absolute (allowed hosts) or a path on this backend"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path",
+            "description": "media: path inside TRANSCODE_MEDIA_DIR"
+          },
+          "fps": {
+            "type": "integer",
+            "title": "Fps",
+            "description": "demo: frame rate",
+            "default": 60
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height",
+            "description": "demo: frame height",
+            "default": 1080
+          }
+        },
+        "type": "object",
+        "title": "SourceIn"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -2370,6 +4528,10 @@
     {
       "name": "iptv",
       "description": "IPTV (Live TV / VOD / Series / EPG) \u2014 Xtream provider."
+    },
+    {
+      "name": "transcode",
+      "description": "GPU Lab: live NVENC / CPU transcoding, telemetry, benchmark."
     }
   ]
 }

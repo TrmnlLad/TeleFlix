@@ -120,7 +120,12 @@ accounts_router = APIRouter(prefix="/accounts", tags=["profiles"])
     summary="List configured Xtream accounts (id + label only — credentials stripped)",
 )
 async def list_public_accounts() -> list[PublicAccount]:
+    settings = get_settings()
+    # With Live TV off there is nothing to pick; the first-run wizard hides
+    # the account step instead of offering the synthetic "Default" account.
+    if not settings.iptv_enabled:
+        return []
     return [
         PublicAccount(id=a.id, label=a.label or a.id)
-        for a in get_settings().accounts
+        for a in settings.accounts
     ]

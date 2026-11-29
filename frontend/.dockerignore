@@ -1,0 +1,9 @@
+node_modules
+dist
+android
+certs
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo

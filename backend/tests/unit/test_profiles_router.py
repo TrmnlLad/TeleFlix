@@ -195,3 +195,24 @@ async def test_concurrent_create_same_name_one_wins(
     assert statuses == [201, 409]
     losing = r1 if r1.status_code == 409 else r2
     assert losing.json()["error"]["code"] == "PROFILE_NAME_TAKEN"
+
+
+# ---------- fresh install without IPTV ----------
+
+
+async def test_first_profile_without_iptv_needs_no_account(
+    app_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A brand-new Docker install has Live TV off: the wizard gets no
+    accounts to choose from and can still create the household's first
+    profile with just a name and a colour."""
+    from app.config import reset_settings_cache
+
+    monkeypatch.setenv("IPTV_ENABLED", "false")
+    reset_settings_cache()
+    r = await app_client.get("/accounts/public")
+    assert r.status_code == 200
+    assert r.json() == []
+    r = await app_client.post("/profiles", json={"name": "Hector", "avatar_color": "red"})
+    assert r.status_code == 201
+    assert r.json()["account_id"] is None
