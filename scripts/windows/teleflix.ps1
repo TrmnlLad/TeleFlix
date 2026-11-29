@@ -4,7 +4,7 @@
 
 .EXAMPLE
   .\scripts\windows\teleflix.ps1 doctor            # is everything ready for NVENC?
-  .\scripts\windows\teleflix.ps1 up-gpu            # run TeleFlix on this GPU → http://localhost:8080
+  .\scripts\windows\teleflix.ps1 up-gpu            # run TeleFlix on this GPU -> http://localhost:8080
   .\scripts\windows\teleflix.ps1 worker -Controller 192.168.0.226
                                                    # lend this GPU to the TeleFlix on that machine
   .\scripts\windows\teleflix.ps1 bench             # CPU vs GPU benchmark inside the container
@@ -113,11 +113,11 @@ function Doctor {
 
 switch ($Command) {
   'doctor' { Doctor }
-  'up' { Ensure-Env; docker compose up -d --build; Say 'TeleFlix → http://localhost:8080' 'Green' }
+  'up' { Ensure-Env; docker compose up -d --build; Say 'TeleFlix -> http://localhost:8080' 'Green' }
   'up-gpu' {
     Ensure-Env
     docker compose @Gpu up -d --build
-    Say 'TeleFlix (GPU) → http://localhost:8080   GPU Lab → http://localhost:8080/lab' 'Green'
+    Say 'TeleFlix (GPU) -> http://localhost:8080   GPU Lab -> http://localhost:8080/lab' 'Green'
   }
   'worker' {
     Ensure-Env
@@ -142,7 +142,7 @@ switch ($Command) {
     Say "  TRANSCODE_REMOTE_NAME=$((& nvidia-smi --query-gpu=name --format=csv,noheader) -replace 'NVIDIA ','' | Select-Object -First 1)"
     if ($Controller) { Say "  TRANSCODE_PUBLIC_BASE=http://${Controller}:$ControllerPort" }
   }
-  'observability' { Ensure-Env; docker compose @Gpu --profile observability up -d; Say 'Grafana → http://localhost:3000' 'Green' }
+  'observability' { Ensure-Env; docker compose @Gpu --profile observability up -d; Say 'Grafana -> http://localhost:3000' 'Green' }
   'bench' {
     docker compose exec backend python -m app.transcode.bench
     Say "`nReport: docker compose cp backend:/data/benchmarks/latest.md .\bench-latest.md" 'Cyan'
