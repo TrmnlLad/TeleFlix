@@ -1,7 +1,8 @@
 services:
   api:
     build: .
-    image: teleflix-scraper:dev
+    image: flixpop-scraper:dev
+    # Host port 8001 (a parallel project owns 8000); container internal port stays 8000.
     ports:
       - "8001:8000"
     environment:

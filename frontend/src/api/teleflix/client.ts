@@ -7,7 +7,7 @@ import { useProfileStore } from "@/stores/profile-store";
 import { ApiError } from "./errors";
 
 export const apiClient = createClient<paths>({
-  baseUrl: env.VITE_API_BASE,
+  baseUrl: env.VITE_FLIXPOP_BASE,
 });
 
 apiClient.use({

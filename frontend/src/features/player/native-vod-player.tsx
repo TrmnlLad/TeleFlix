@@ -31,6 +31,7 @@ import {
   onNativeRelease,
   startNativeIptv,
   stopNativeIptv,
+  switchNativeIptvSource,
 } from "@/plugins/iptv-native";
 
 interface Props {
@@ -60,6 +61,12 @@ export function NativeVodPlayer({
   // Flipped back to false when the user taps resume and we relaunch.
   const [showResume, setShowResume] = useState(false);
 
+  // Tracks whether the Activity is currently mounted from OUR launch.
+  // Set true after startNativeIptv resolves successfully; set false on
+  // release event or stop. Used to gate switchSource (only valid when
+  // a live Activity exists to switch).
+  const activityAliveRef = useRef(false);
+
   // Stable refs for the latest callback props so launch() doesn't need to
   // re-create on every parent render — that would churn the useEffect
   // and re-run the listener subscription dance for no reason.
@@ -74,6 +81,26 @@ export function NativeVodPlayer({
     onNativeExitRef.current = onNativeExit;
   });
 
+  // In-place source switching. When the parent passes a new `src`
+  // (e.g. user picks a different provider chip), we DON'T tear down
+  // and re-launch the Activity — that's the crash pattern (codec
+  // contention from two simultaneous ExoPlayer instances on Pi 4).
+  // Instead, tell the running Activity to swap MediaItem in place:
+  // player.stop() → setMediaItem(new) → prepare() → playWhenReady=true.
+  // One codec instance throughout, no Activity teardown, no race.
+  //
+  // The parent MUST drop `key={src}` from <NativeVodPlayer> for this
+  // to work — otherwise React would unmount us on every src change.
+  // Cuevana-watch-page now passes a stable key (postId) instead.
+  useEffect(() => {
+    if (!activityAliveRef.current) return;
+    void switchNativeIptvSource({
+      src: apiUrl(src),
+      sessionId: "",
+      title: title ?? "Video",
+    });
+  }, [src, title]);
+
   // Launch the Activity. Used both for the initial mount-time launch and
   // for the resume-button click. Same `src` either way — VOD m3u8 URLs
   // don't have the same short-lived signing as live IPTV, so re-using
@@ -87,6 +114,7 @@ export function NativeVodPlayer({
         title: titleRef.current ?? "Video",
         mode: "vod",
       });
+      activityAliveRef.current = true;
     } catch {
       // Plugin rejected (e.g. missing src) — surface as a fatal so the
       // parent can refresh source. Show resume so the user has a
@@ -107,6 +135,7 @@ export function NativeVodPlayer({
       // Activity.finish() schedules onDestroy AFTER onPlayerError returns.
       offRelease = await onNativeRelease(() => {
         if (!mounted) return;
+        activityAliveRef.current = false;
         // Activity is gone. Show resume button so the user can relaunch
         // in place, AND let the parent react if it cares (most don't).
         setShowResume(true);
@@ -114,13 +143,18 @@ export function NativeVodPlayer({
       });
       offError = await onNativeError((err) => {
         if (!mounted) return;
+        // Note: native emitError() doesn't include sessionId today, so
+        // we can't filter cross-mount the way we do for release events.
+        // OK in practice: errors are always immediately followed by a
+        // release event which IS filtered, and that release handles
+        // the UI state (showResume). The error here just propagates
+        // the classification to the parent's refresh logic.
         const kind: "manifest" | "media" | "network" =
           err.kind.includes("HTTP") || err.kind.includes("NETWORK")
             ? "network"
             : err.kind.includes("FORMAT") || err.kind.includes("DECODER")
               ? "media"
               : "manifest";
-        // The release event will follow and flip showResume itself.
         onFatalErrorRef.current?.(kind);
       });
       if (!mounted) {
@@ -136,6 +170,7 @@ export function NativeVodPlayer({
       mounted = false;
       offRelease?.();
       offError?.();
+      activityAliveRef.current = false;
       // ACTION_STOP broadcast → Activity finishes itself if still up.
       // No slot release POST — VOD streams are direct CDN URLs.
       void stopNativeIptv();

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createBrowserRouter } from "react-router-dom";
 import { router } from "@/App";
+import { ErrorBoundary } from "@/components/error-boundary";
 import { installIosViewportFix } from "@/lib/ios-viewport-fix";
 import "@/index.css";
 
@@ -22,10 +23,18 @@ const queryClient = new QueryClient({
 
 const browserRouter = createBrowserRouter(router);
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={browserRouter} />
-    </QueryClientProvider>
-  </StrictMode>
-);
+const rootEl = document.getElementById("root");
+if (!rootEl) {
+  document.body.innerHTML =
+    '<div style="display:flex;align-items:center;justify-content:center;height:100vh;background:#0f0f0f;color:#fff;font-family:sans-serif;font-size:18px">Loading...</div>';
+} else {
+  createRoot(rootEl).render(
+    <StrictMode>
+      <ErrorBoundary>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={browserRouter} />
+        </QueryClientProvider>
+      </ErrorBoundary>
+    </StrictMode>,
+  );
+}

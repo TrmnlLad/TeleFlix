@@ -15,16 +15,19 @@
          gpu hints on sticky elements). -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#080b14" />
-    <!-- PWA wiring. The manifest above drives Android Chrome / desktop
-         install flows; the apple-* meta tags + apple-touch-icon link
-         drive iOS Safari's "Add to Home Screen". Both must agree on
-         theme/background color and title. `display: standalone` in the
-         manifest pairs with `apple-mobile-web-app-capable=yes` to launch
-         from the home screen without browser chrome. The black-
-         translucent status bar style lets bg-bg paint behind the
-         iPhone status bar (safe-area-inset-top in CSS reclaims the
-         space). format-detection: telephone=no keeps iOS Safari from
-         auto-linkifying numeric channel ids ("552782") as phone numbers. -->
+    <!-- PWA / "Add to Home Screen" on iOS Safari. The manifest above
+         drives Android Chrome's install flow and gives iOS a structured
+         spec, but iOS Safari (as of iOS 18) still preferentially reads
+         the apple-* meta + apple-touch-icon link, so both must agree.
+         display: standalone in the manifest pairs with apple-mobile-
+         web-app-capable=yes here to launch from the home screen icon
+         WITHOUT Safari chrome. status-bar-style=black-translucent lets
+         our content paint under the status bar (paired with the
+         viewport-fit=cover above and our .safe-px utilities). title is
+         what shows under the home-screen icon — short_name in the
+         manifest mirrors it for Android.
+         format-detection: stop iOS from auto-linkifying channel names
+         that look like phone numbers ("552782" etc.). -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

@@ -3,16 +3,14 @@
     <!--
       Capacitor's WebView origin (`http://localhost` because androidScheme is
       "http" in capacitor.config.ts) is cleartext, and the TeleFlix backend
-      serves cleartext HTTP. Android 9+ blocks cleartext by default; this
-      config whitelists localhost so the WebView can reach a backend on the
-      same device or via Capacitor's HTTP proxy.
+      serves cleartext HTTP on port 8001. Android 9+ blocks cleartext by
+      default; this config whitelists the local Mac (192.168.1.7) and any LAN
+      address in the typical home subnets so the WebView can actually reach
+      the backend. Cleartext to public hosts (TMDB et al.) stays HTTPS-only,
+      which is the right default.
 
-      To reach a backend on another machine over your LAN (e.g. the Pi from
-      a phone or TV), add a <domain> entry below for your backend's LAN IP.
-      Example: <domain includeSubdomains="false">192.168.1.10</domain>
-
-      If your backend serves HTTPS, drop the cleartext entries below and let
-      the system default (cleartext-blocked) kick back in.
+      If the backend ever moves to HTTPS, drop the cleartext entries below
+      and let the system default (cleartext-blocked) kick back in.
     -->
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
@@ -22,7 +20,7 @@
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">localhost</domain>
         <domain includeSubdomains="false">127.0.0.1</domain>
-        <!-- Add your backend's LAN IP here, e.g.:
-             <domain includeSubdomains="false">192.168.1.10</domain> -->
+        <domain includeSubdomains="false">192.168.1.7</domain>
+        <!-- Add other LAN IPs here if the Mac's address changes. -->
     </domain-config>
 </network-security-config>

@@ -38,7 +38,7 @@ CONCURRENCY = 10
 PROBE_TIMEOUT_S = 6.0
 CACHE_TTL_S = 30 * 60  # 30 min — re-probe on next request after this
 
-_PROBE_KEY_PREFIX = "iptv:probe:"
+_PROBE_KEY_PREFIX = "iptv:probe:v2:"
 _sem = asyncio.Semaphore(CONCURRENCY)
 _client: httpx.AsyncClient | None = None
 
@@ -77,10 +77,7 @@ async def _probe_one(host: str, stream_id: int) -> Status:
     # without changing the live/down/unknown answer (catalogue is shared).
     settings = get_settings()
     primary = settings.accounts[0]
-    url = (
-        f"{host.rstrip('/')}/live/"
-        f"{primary.username}/{primary.password}/{stream_id}.m3u8"
-    )
+    url = f"{host.rstrip('/')}/live/{primary.username}/{primary.password}/{stream_id}.m3u8"
     async with _sem:
         try:
             r = await _get_client().get(url)
@@ -90,7 +87,11 @@ async def _probe_one(host: str, stream_id: int) -> Status:
     if r.status_code in (301, 302):
         return "live"
     if r.status_code == 200:
-        return "down"
+        # Placeholder feed is ambiguous on this provider: it is used for
+        # genuine off-air channels AND for account/session-limit decay.
+        # Treat as advisory unknown so the rail never mass-disables
+        # channels during a rate-limit storm.
+        return "unknown"
     # 502 = catalogue miss, 503 = upstream nginx throttle, others = unclear.
     # Treat all as unknown so we don't poison the cache with false "down".
     return "unknown"

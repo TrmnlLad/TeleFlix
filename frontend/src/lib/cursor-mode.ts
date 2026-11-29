@@ -292,6 +292,10 @@ function onFocusIn(e: FocusEvent): void {
   if (!state.enabled) return;
   const target = e.target as HTMLElement | null;
   if (!target || target === document.body || target === document.documentElement) return;
+  // Never blur the iframe element — VidFast lives inside it and stealing
+  // focus on every click/tap was swallowing button presses (fullscreen,
+  // server picker, play) on WebView and desktop web alike.
+  if (target.tagName === "IFRAME") return;
   queueMicrotask(() => {
     if (state.enabled) target.blur?.();
   });
@@ -313,7 +317,12 @@ function startFocusHeartbeat(): void {
       return;
     }
     const ae = document.activeElement as HTMLElement | null;
-    if (ae && ae !== document.body && ae !== document.documentElement) {
+    if (
+      ae &&
+      ae !== document.body &&
+      ae !== document.documentElement &&
+      ae.tagName !== "IFRAME"
+    ) {
       ae.blur?.();
     }
   }, 100);
@@ -345,7 +354,12 @@ function onAppResume(): void {
   // anything the iframe might have stolen during background and wake
   // the cursor from idle.
   const ae = document.activeElement as HTMLElement | null;
-  if (ae && ae !== document.body && ae !== document.documentElement) {
+  if (
+    ae &&
+    ae !== document.body &&
+    ae !== document.documentElement &&
+    ae.tagName !== "IFRAME"
+  ) {
     ae.blur?.();
   }
   markActivity();
@@ -375,6 +389,7 @@ let fullscreenSwapInProgress = false;
 
 function onFullscreenChange(): void {
   if (!state.enabled) return;
+  if (!Capacitor.isNativePlatform()) return;
   const fs = document.fullscreenElement as HTMLElement | null;
 
   // While the iframe→wrapper swap is in flight, the intermediate
@@ -415,11 +430,11 @@ export function enableCursorMode(): void {
     window.addEventListener("keydown", onKeyDown, { capture: true });
     window.addEventListener("keyup", onKeyUp, { capture: true });
     document.addEventListener("focusin", onFocusIn, true);
-    document.addEventListener("fullscreenchange", onFullscreenChange);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") onAppResume();
     });
     if (Capacitor.isNativePlatform()) {
+      document.addEventListener("fullscreenchange", onFullscreenChange);
       void App.addListener("appStateChange", (s) => {
         if (s.isActive) onAppResume();
       });
@@ -438,7 +453,14 @@ export function enableCursorMode(): void {
   // Boot any current activeElement out so the first arrow keydown lands
   // on our window listener, not on a leftover focused button.
   const ae = document.activeElement as HTMLElement | null;
-  if (ae && ae !== document.body && ae !== document.documentElement) ae.blur?.();
+  if (
+    ae &&
+    ae !== document.body &&
+    ae !== document.documentElement &&
+    ae.tagName !== "IFRAME"
+  ) {
+    ae.blur?.();
+  }
   startFocusHeartbeat();
   markActivity();
 }

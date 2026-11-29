@@ -145,18 +145,35 @@ class SessionPrefetcher:
     def schedule_prefetch(
         self, upcoming_paths: list[str], client: httpx.AsyncClient
     ) -> None:
-        """Kick off (or replace) the background warm-ahead task. Safe
-        to call from any context — does NOT take the lock.
+        """Kick off the background warm-ahead task. Safe to call from
+        any context — does NOT take the lock.
 
-        Idempotency: if the previous prefetch task is still running
-        when called again (rare; m3u8 refetch is every ~6s, individual
-        prefetches are 1-3s each), cancel it and start a fresh walk so
-        we don't double-fetch the same paths from a stale playlist.
+        Skip-if-running: if the previous walk task is still in flight
+        when called again, SKIP scheduling a new one — let the previous
+        walk finish.
+        Cancelling the previous walk used to be the policy (to avoid
+        stale playlists), but the walk's inline `await
+        self._fetch_one(seg, client)` means the cancellation propagates
+        INTO the in-flight segment fetch — which the player may be
+        actively awaiting via `get_or_fetch`. That manifests as a
+        `CancelledError` stored on the segment, a 502 returned to the
+        player on the first segment, and a `brief-play-then-die`
+        pattern (channel briefly displays, then ExoPlayer fragLoad
+        fatal error, Activity finish, user back at the rail).
+        Walks are 1-3s, m3u8 refreshes are every ~6s, so the rare
+        case where two would overlap is benign — the next refresh
+        will queue the next walk if the previous already finished,
+        and any segment the player needs that wasn't pre-warmed will
+        be fetched synchronously via `get_or_fetch`'s create-task
+        fallback.
         """
         if self._closed:
             return
         if self._prefetch_task is not None and not self._prefetch_task.done():
-            self._prefetch_task.cancel()
+            # Previous walk still warming segments — its in-flight
+            # _fetch_one is likely the one the player is waiting on.
+            # Skip; the next m3u8 refresh will catch any new paths.
+            return
         self._prefetch_task = asyncio.create_task(
             self._prefetch_walk(list(upcoming_paths), client),
             name=f"prefetch-walk-{self.session_id[:8]}",
@@ -199,12 +216,16 @@ class SessionPrefetcher:
         self, seg: CachedSegment, client: httpx.AsyncClient
     ) -> None:
         """Single GET; populate ``seg`` and fire its done_event."""
-        url = f"{self.cdn_host}{seg.path}"
+        base = self.cdn_host.rstrip("/")
+        seg_path = seg.path if seg.path.startswith("/") else f"/{seg.path}"
+        url = f"{base}{seg_path}"
         t0 = time.monotonic()
         try:
             r = await client.get(
                 url,
-                timeout=DEFAULT_PER_FETCH_TIMEOUT_S,
+                timeout=httpx.Timeout(
+                    DEFAULT_PER_FETCH_TIMEOUT_S, connect=5.0, pool=5.0
+                ),
                 headers={"Accept": "*/*"},
             )
             seg.upstream_status = r.status_code

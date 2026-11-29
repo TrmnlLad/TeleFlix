@@ -11,6 +11,7 @@ up with the cost ceiling of each endpoint:
       Tight burst, low refill.
 
   /iptv/stream/segment/{sid}/...              — SESSION-BOUND, per-(IP, sid)
+  /iptv/stream/hls/{sid}.m3u8                 — SESSION-BOUND, per-(IP, sid)
   /iptv/stream/refresh/{sid}                  — SESSION-BOUND, per-(IP, sid)
   /iptv/stream/release/{sid}                  — SESSION-BOUND, per-(IP, sid)
       The session itself is already gated by the slot pool — once
@@ -88,7 +89,7 @@ _PRUNE_INTERVAL_S = 60.0
 
 # Session id format from app/iptv/slot.py: uuid.uuid4().hex → 32 hex chars.
 _SESSION_PATH_RE = re.compile(
-    r"^/iptv/stream/(?:segment|refresh|release)/([a-f0-9]{32})(?:/|$)"
+    r"^/iptv/stream/(?:segment|refresh|release|hls)/([a-f0-9]{32})(?:\.m3u8)?(?:/|$)"
 )
 
 

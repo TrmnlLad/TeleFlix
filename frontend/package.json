@@ -6,7 +6,9 @@
   "license": "MIT",
   "scripts": {
     "dev": "vite",
+    "dev:https": "TELEFLIX_HTTPS=1 vite",
     "build": "tsc -b && vite build",
+    "build:capacitor": "tsc -b && vite build --mode capacitor",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "lint": "eslint .",
@@ -14,8 +16,8 @@
     "gen:api:snapshot": "cd ../backend && uv run python -c \"import json; from app.main import app; print(json.dumps(app.openapi(), indent=2))\" > ../frontend/src/api/teleflix/openapi.json",
     "gen:api": "openapi-typescript src/api/teleflix/openapi.json -o src/api/teleflix/schema.ts",
     "gen:all": "pnpm gen:api:snapshot && pnpm gen:api",
-    "cap:sync": "pnpm build && pnpm cap sync android",
-    "cap:apk": "pnpm cap:sync && cd android && ./gradlew assembleDebug"
+    "cap:sync": "pnpm build:capacitor && pnpm cap sync android",
+    "cap:apk": "pnpm cap:sync && cd android && JAVA_HOME=${JAVA_HOME:-/opt/homebrew/Cellar/openjdk@21/21.0.11/libexec/openjdk.jdk/Contents/Home} ./gradlew assembleDebug"
   },
   "dependencies": {
     "@capacitor/android": "^8.3.1",

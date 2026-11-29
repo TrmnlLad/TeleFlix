@@ -24,6 +24,9 @@ dependencies = [
     "aiosqlite>=0.20",
     "alembic>=1.13",
     "greenlet>=3.0",
+    "curl-cffi>=0.15.0",
+    "tls-client>=1.0.1",
+    "nodriver>=0.50.3",
 ]
 
 [dependency-groups]

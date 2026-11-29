@@ -165,3 +165,20 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     for item in items:
         if "e2e" in item.keywords and not _e2e_enabled():
             item.add_marker(skip_e2e)
+
+
+# Synthetic MPEG-TS body for IPTV segment-probe mocks (sync byte + padding).
+# Packet-aligned MPEG-TS: 0x47 sync byte every 188 bytes, like a real
+# segment. The proxy validates sync alignment (not just byte presence).
+LIVE_TS_PROBE_BODY = (b"\x47" + b"\x00" * 187) * 16
+
+
+def iptv_mock_upstream_segment(request: httpx.Request) -> httpx.Response | None:
+    """Return a range-friendly TS segment response for mock transports."""
+    if request.url.path.endswith(".ts") and "/hls/" in request.url.path:
+        return httpx.Response(
+            206,
+            content=LIVE_TS_PROBE_BODY,
+            headers={"content-type": "video/mp2t"},
+        )
+    return None

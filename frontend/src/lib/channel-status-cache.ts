@@ -16,7 +16,7 @@
 // the maintenance cost is zero; if/when we revisit auto-probing the
 // public surface stays the same.
 
-const CACHE_KEY = "teleflix-iptv-channel-status-v1";
+const CACHE_KEY = "teleflix-iptv-channel-status-v2";
 const TTL_MS = 10 * 60 * 1000;
 const OFFLINE_TTL_MS = 5 * 60 * 1000;
 

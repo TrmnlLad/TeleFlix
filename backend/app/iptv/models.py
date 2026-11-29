@@ -1,6 +1,7 @@
 """Pydantic models for the Xtream-Codes JSON API payloads.
 
-Field set matches what typical Xtream-Codes hosts actually return. Only the fields
+Field set matches what `candycloudtrex.{fyi,men}` actually returns (probed
+2026-04-27 — see ``iptv technical architecture.md`` §3.2). Only the fields
 the rest of the backend uses are modelled; everything else is ignored via
 ``extra="ignore"`` so a future provider quirk doesn't break parsing.
 """

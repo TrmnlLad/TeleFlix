@@ -1,0 +1,14 @@
+{
+  "name": "teleflix-cf-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Forward proxy that routes TeleFlix extraction fetches through Cloudflare's edge IPs (which netu.tv-class CDNs trust by default).",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "^3.84.0"
+  }
+}

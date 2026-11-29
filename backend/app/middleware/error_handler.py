@@ -34,7 +34,27 @@ def _envelope(
             request_id=request_id,
         )
     )
-    return JSONResponse(status_code=status_code, content=body.model_dump(mode="json"))
+    # When an error carries `retry_after_s` (e.g. IPTVSlotBusyUpstream
+    # with circuit_open during a cooldown window), surface it as the
+    # standard HTTP `Retry-After` header too. This lets HTTP clients
+    # that don't parse our JSON envelope still respect the cooldown
+    # — specifically, the native ExoPlayer in IptvPlayerActivity reads
+    # `Retry-After` from `HttpDataSource$InvalidResponseCodeException.
+    # headerFields` and the LoadErrorHandlingPolicy uses it to wait
+    # out the cooldown instead of fast-failing into onPlayerError.
+    headers: dict[str, str] = {}
+    if details:
+        retry_after = details.get("retry_after_s")
+        if isinstance(retry_after, (int, float)) and retry_after > 0:
+            # Standards: Retry-After is integer seconds (or HTTP-date).
+            # Cap at 120s as sanity — anything longer is a real outage
+            # the user should see in the Reconnecting UI.
+            headers["Retry-After"] = str(min(120, max(1, int(round(retry_after)))))
+    return JSONResponse(
+        status_code=status_code,
+        content=body.model_dump(mode="json"),
+        headers=headers or None,
+    )
 
 
 def register_error_handlers(app: FastAPI) -> None:
