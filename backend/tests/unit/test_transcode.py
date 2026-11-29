@@ -80,6 +80,24 @@ def test_file_sources_get_an_event_playlist_live_ones_a_window() -> None:
     assert "-hls_playlist_type event" in vod and "-readrate 2" in vod
 
 
+def test_loop_list_repeats_the_file_and_quotes_it(tmp_path: Path) -> None:
+    lst = fc.write_loop_list("/data/it's here.mp4", tmp_path / "loop.ffconcat", 3)
+    lines = lst.read_text().splitlines()
+    assert lines[0] == "ffconcat version 1.0"
+    assert lines[1:] == ["file '/data/it'\\''s here.mp4'"] * 3
+
+
+def test_looped_source_keeps_zero_copy_without_stream_loop(tmp_path: Path) -> None:
+    # -stream_loop + NVDEC kills the CUDA filter graph at the wrap; the concat
+    # demuxer loops without resetting the decoder.
+    src = fc.looped_file_source(tmp_path / "loop.ffconcat", realtime=True)
+    cmd = " ".join(fc.build_command("ffmpeg", _plan("h264_nvenc", source=src)))
+    assert "-stream_loop" not in cmd
+    assert f"-re -f concat -safe 0 -i {tmp_path / 'loop.ffconcat'}" in cmd
+    assert "-hwaccel cuda -hwaccel_output_format cuda" in cmd and "scale_cuda" in cmd
+    assert "delete_segments" in cmd  # a live window, like any endless source
+
+
 # ---------- parsers ----------
 
 
