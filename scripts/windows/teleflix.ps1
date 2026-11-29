@@ -158,6 +158,7 @@ switch ($Command) {
     if (-not $py) { throw 'Python 3.10+ not found: winget install Python.Python.3.12' }
     & $py.Source -m pip install --quiet --disable-pip-version-check psutil
     & $py.Source backend\app\transcode\bench.py --report-dir bench-results
+    if ($LASTEXITCODE -ne 0) { throw "The benchmark failed (exit $LASTEXITCODE); see the output above." }
     Say "`nReport: $Root\bench-results\latest.md" 'Cyan'
   }
   'logs' { docker compose logs -f --tail=100 }
