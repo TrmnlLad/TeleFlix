@@ -171,7 +171,7 @@ def ci_state(sha: str) -> str:
 def streams_now() -> int:
     """Open connections into the backend: every playback (IPTV or a movie)
     holds one while it streams, and an idle backend has none."""
-    out = run(["lsof", "-nP", f"-iTCP:{BACKEND_PORT}", "-sTCP:ESTABLISHED"],
+    out = run(["/usr/sbin/lsof", "-nP", f"-iTCP:{BACKEND_PORT}", "-sTCP:ESTABLISHED"],
               PROD, timeout=15, check=False)
     return sum(1 for line in out.splitlines()[1:] if f":{BACKEND_PORT}->" in line)
 
