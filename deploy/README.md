@@ -54,3 +54,14 @@ LAN devices ──────────────────────�
 - Tunnel ingress lives in `~/.cloudflared/config.yml`, which is shared with
   Audra. Adding a hostname needs a tunnel restart (a few seconds of downtime
   for both apps).
+
+## Windows GPU box
+
+`scripts/windows/deploy-agent.ps1` does the same job for the RTX 5070 PC. A
+scheduled task ("TeleFlix Deploy", every minute while signed in) fetches main with
+a read-only deploy key (remote `deploy`, so the interactive `origin` login is
+untouched) and fast-forwards. When backend, frontend or compose files changed it
+rebuilds the running stack (`docker compose up -d --build`, same override files as
+what's running), and rolls back if `/healthz` fails. It waits up to 30 min for
+active transcode sessions to finish first. A commit that failed is not retried.
+State and log: `%USERPROFILE%\.teleflix-deploy` (`PAUSED` file pauses it).
