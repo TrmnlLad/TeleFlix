@@ -46,7 +46,7 @@ import {
 import { ErrorState } from "@/components/error-state";
 import { LoadingSpinner } from "@/components/loading-spinner";
 import { VirtualCursor } from "@/components/virtual-cursor";
-import { HlsPlayer } from "@/features/player/hls-player";
+import { AdFreeStream } from "@/features/player/ad-free-player";
 import { NativeVodPlayer } from "@/features/player/native-vod-player";
 import { apiUrl } from "@/lib/api-base";
 import { cn } from "@/lib/cn";
@@ -478,10 +478,9 @@ function RepelisplusAdFreePlayer({
           onFatalError={() => refetch()}
         />
       ) : data.kind === "hls" ? (
-        <HlsPlayer
-          key={fullUrl}
-          m3u8Url={fullUrl}
-          title={type === "movie" ? title : `S${season}E${episode}`}
+        <AdFreeStream
+          streamUrl={data.stream_url}
+          title={type === "movie" ? title : `${title} · S${season}E${episode}`}
           onRefreshSource={() => refetch()}
           isRefreshing={isLoading}
         />
@@ -789,9 +788,8 @@ function AdFreePlayer({
           onFatalError={() => refetch()}
         />
       ) : data.kind === "hls" ? (
-        <HlsPlayer
-          key={fullUrl}
-          m3u8Url={fullUrl}
+        <AdFreeStream
+          streamUrl={data.stream_url}
           title={type === "movie" ? `Cuevana #${postId}` : `S${season}E${episode}`}
           onRefreshSource={() => refetch()}
           isRefreshing={isLoading}

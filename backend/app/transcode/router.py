@@ -9,9 +9,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urljoin, urlsplit
 
+import httpx
 from fastapi import APIRouter, Depends, Request, status
 from fastapi import Response
 from fastapi.responses import FileResponse, StreamingResponse
@@ -61,6 +64,11 @@ class SourceIn(BaseModel):
     )
     fps: int = Field(default=60, description="demo: frame rate")
     height: int = Field(default=1080, description="demo: frame height")
+    vod: bool = Field(
+        default=False,
+        description="url: a movie/episode. Encoded ahead of real time into a seekable "
+        "event playlist; the session survives pauses.",
+    )
 
 
 class SessionCreate(BaseModel):
@@ -100,6 +108,40 @@ class SessionOut(BaseModel):
     bitrate_kbps: float
     cpu_percent: float
     attempts: int
+    vod: bool = False
+    out_time_s: float = 0.0
+
+
+async def best_variant(self_base: str, path: str) -> str:
+    """For a master playlist on this backend, the path of its highest-bandwidth
+    variant. ffmpeg's `[0:v]` would otherwise take the first (usually lowest)
+    one. Anything unexpected returns `path` unchanged."""
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            r = await client.get(self_base + path)
+        text = r.text if r.status_code == 200 else ""
+    except httpx.HTTPError:
+        return path
+    return pick_best_variant(text, self_base + path) or path
+
+
+def pick_best_variant(playlist: str, playlist_url: str) -> str | None:
+    """Pure part of best_variant: returns a path (+query) on the same origin."""
+    best: tuple[int, str] | None = None
+    lines = [ln.strip() for ln in playlist.splitlines()]
+    for i, line in enumerate(lines):
+        if not line.startswith("#EXT-X-STREAM-INF"):
+            continue
+        m = re.search(r"[:,]BANDWIDTH=(\d+)", line)
+        uri = next((u for u in lines[i + 1 :] if u and not u.startswith("#")), None)
+        if m and uri and (best is None or int(m.group(1)) > best[0]):
+            best = (int(m.group(1)), uri)
+    if best is None:
+        return None
+    absolute = urlsplit(urljoin(playlist_url, best[1]))
+    if absolute.netloc != urlsplit(playlist_url).netloc:
+        return None
+    return absolute.path + (f"?{absolute.query}" if absolute.query else "")
 
 
 def _self_base(request: Request) -> str:
@@ -194,6 +236,8 @@ async def _wants_remote(payload: SessionCreate) -> bool:
 )
 async def create_session(payload: SessionCreate, request: Request) -> dict[str, Any]:
     src = payload.source
+    if src.kind == "url" and src.vod and (src.url or "").startswith("/"):
+        src.url = await best_variant(_self_base(request), src.url or "")
     if await _wants_remote(payload):
         worker = get_worker()
         assert worker
@@ -213,7 +257,9 @@ async def create_session(payload: SessionCreate, request: Request) -> dict[str, 
                 raise
             log.warning("transcode_remote_unreachable_fallback_local", worker=worker.name)
     session = await get_manager().create(
-        SourceRequest(kind=src.kind, url=src.url, path=src.path, fps=src.fps, height=src.height),
+        SourceRequest(
+            kind=src.kind, url=src.url, path=src.path, fps=src.fps, height=src.height, vod=src.vod
+        ),
         ladder=payload.ladder,
         encoder=payload.encoder,
         codec=payload.codec,
