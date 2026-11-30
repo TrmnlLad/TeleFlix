@@ -2,6 +2,18 @@
 <html lang="en" class="bg-bg">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Public hostname over plain http: the PIN session cookie is Secure, so
+      // Safari would drop it and every API call would fail. Hop to https first.
+      // LAN IPs, localhost, *.local and the Android app are left alone.
+      (function () {
+        var h = location.hostname;
+        if (location.protocol === "http:" && h.indexOf(".") > 0 &&
+            !/^\d+\.\d+\.\d+\.\d+$/.test(h) && !/\.local$/.test(h)) {
+          location.replace("https://" + location.host + location.pathname + location.search + location.hash);
+        }
+      })();
+    </script>
     <link rel="icon" type="image/png" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
