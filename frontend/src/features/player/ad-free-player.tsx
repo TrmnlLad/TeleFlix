@@ -1,28 +1,26 @@
-// The ad-free HLS player with a "Standard | GPU" switch.
+// Ad-free playback, on the NVIDIA GPU whenever one is reachable.
 //
-// Standard plays the proxied stream directly (HlsPlayer). GPU asks the
-// backend for a VOD transcode session (NVENC, on this server or the remote
-// GPU worker), plays its ABR output in GpuPlayer, and stops the session when
-// the viewer leaves. The choice is remembered per browser.
+// With an NVENC GPU (this server or the remote worker) the stream is
+// re-encoded as a VOD transcode session and played in GpuPlayer; the session
+// is stopped when the viewer leaves. With no GPU, or if the GPU session
+// can't start, it falls back to playing the proxied stream directly
+// (HlsPlayer) with no extra step for the viewer.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BoltIcon } from "@heroicons/react/24/solid";
 
 import { apiClient, unwrapOrThrow } from "@/api/teleflix/client";
 import { useCapabilities, type Capabilities, type Session } from "@/features/lab/api";
 import { GpuPlayer } from "@/features/player/gpu-player";
-import { HlsPlayer } from "@/features/player/hls-player";
+import { HlsPlayer, type ServerOption } from "@/features/player/hls-player";
 import { apiUrl } from "@/lib/api-base";
 import { cn } from "@/lib/cn";
-
-const MODE_KEY = "teleflix-adfree-mode";
 
 /** The NVENC-capable GPU this server can use, or null. */
 export function gpuName(caps: Capabilities | undefined): string | null {
   if (!caps) return null;
   const nvenc = (encs: Capabilities["encoders"] | undefined) =>
     (encs ?? []).some((e) => e.working && e.family === "nvenc");
-  if (nvenc(caps.encoders)) return caps.gpus[0]?.name.replace(/^NVIDIA\s+/, "") ?? "NVIDIA GPU";
+  if (nvenc(caps.encoders)) return caps.gpus[0]?.name.replace(/^NVIDIA\s+(GeForce\s+)?/, "") ?? "NVIDIA GPU";
   const r = caps.remote;
   if (r?.reachable && nvenc(r.capabilities?.encoders)) {
     return (r.capabilities?.gpus?.[0]?.name ?? r.name).replace(/^NVIDIA\s+(GeForce\s+)?/, "");
@@ -30,85 +28,119 @@ export function gpuName(caps: Capabilities | undefined): string | null {
   return null;
 }
 
-function readMode(): "standard" | "gpu" {
+const ADFREE_KEY = "teleflix-adfree";
+
+/** Ad-free is sticky: once on, every title starts ad-free until turned off. */
+export function readAdFreePref(): boolean {
   try {
-    return localStorage.getItem(MODE_KEY) === "gpu" ? "gpu" : "standard";
+    return localStorage.getItem(ADFREE_KEY) === "1";
   } catch {
-    return "standard";
+    return false;
   }
+}
+
+export function writeAdFreePref(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(ADFREE_KEY, "1");
+    else localStorage.removeItem(ADFREE_KEY);
+  } catch {
+    /* private mode */
+  }
+}
+
+/** useState for "ad-free on", remembered across titles. */
+export function useStickyAdFree(initial?: boolean): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(() => initial || readAdFreePref());
+  return [
+    on,
+    (next: boolean) => {
+      writeAdFreePref(next);
+      setOn(next);
+    },
+  ];
+}
+
+/** The GPU name for labels ("RTX 5070"), or null while unknown / absent. */
+export function useAdFreeGpu(): string | null {
+  return gpuName(useCapabilities().data);
 }
 
 export function AdFreeStream({
   streamUrl,
   title,
+  posterUrl,
   onRefreshSource,
   isRefreshing,
+  servers,
+  selectedServer,
+  onServerChange,
 }: {
   /** Backend path of the ad-free master playlist, e.g. /cuevana/stream/<id>/playlist.m3u8 */
   streamUrl: string;
   title: string;
+  posterUrl?: string;
   onRefreshSource?: () => void;
   isRefreshing?: boolean;
+  servers?: ServerOption[];
+  selectedServer?: string;
+  onServerChange?: (name: string) => void;
 }): ReactNode {
   const caps = useCapabilities();
   const gpu = gpuName(caps.data);
-  const [mode, setMode] = useState(readMode);
-  const useGpu = mode === "gpu" && !!gpu;
+  // Which stream the GPU failed on; switching streams gives it another go.
+  const [gpuFailedOn, setGpuFailedOn] = useState<string | null>(null);
 
-  const choose = (m: "standard" | "gpu") => {
-    setMode(m);
-    try {
-      localStorage.setItem(MODE_KEY, m);
-    } catch {
-      /* private mode */
-    }
-  };
-
-  return (
-    <div className="space-y-2">
-      {gpu && (
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-lg border border-bg-3 bg-bg-2 p-0.5 text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => choose("standard")}
-              className={cn(
-                "rounded-md px-2.5 py-1 transition",
-                !useGpu ? "bg-bg-3 text-text-1" : "text-text-3 hover:text-text-1",
-              )}
-            >
-              Standard
-            </button>
-            <button
-              type="button"
-              onClick={() => choose("gpu")}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition",
-                useGpu ? "bg-[#76b900] text-black" : "text-text-3 hover:text-text-1",
-              )}
-            >
-              <BoltIcon className="h-3.5 w-3.5" />
-              {gpu}
-            </button>
+  if (caps.isLoading) return <Starting label="Connecting to the GPU" />;
+  if (gpu && gpuFailedOn !== streamUrl) {
+    return (
+      <div className="space-y-2">
+        {servers && servers.length > 1 && onServerChange && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-text-4">Server</span>
+            {servers.map((s) => (
+              <button
+                key={s.name}
+                type="button"
+                onClick={() => onServerChange(s.name)}
+                className={cn(
+                  "rounded-md px-2 py-0.5 transition",
+                  s.name === selectedServer ? "bg-bg-3 text-text-1" : "text-text-3 hover:bg-bg-2 hover:text-text-1",
+                )}
+              >
+                {s.label || s.name}
+              </button>
+            ))}
           </div>
-          {useGpu && (
-            <span className="hidden text-[11px] text-text-4 sm:inline">
-              Re-encoded live with NVENC · adaptive 1080p / 720p / 480p · press <kbd className="font-mono">i</kbd> for stats
-            </span>
-          )}
-        </div>
-      )}
-      {useGpu ? (
-        <GpuStream key={streamUrl} streamUrl={streamUrl} title={title} gpu={gpu} onFallback={() => choose("standard")} />
-      ) : (
-        <HlsPlayer
-          key={streamUrl}
-          m3u8Url={apiUrl(streamUrl)}
-          title={title}
-          onRefreshSource={onRefreshSource}
-          isRefreshing={isRefreshing}
-        />
-      )}
+        )}
+        <GpuStream key={streamUrl} streamUrl={streamUrl} title={title} gpu={gpu} onFail={() => setGpuFailedOn(streamUrl)} />
+      </div>
+    );
+  }
+  return (
+    <HlsPlayer
+      key={streamUrl}
+      m3u8Url={apiUrl(streamUrl)}
+      title={title}
+      posterUrl={posterUrl}
+      onRefreshSource={onRefreshSource}
+      isRefreshing={isRefreshing}
+      servers={servers}
+      selectedServer={selectedServer}
+      onServerChange={onServerChange}
+    />
+  );
+}
+
+function Starting({ label, gpu }: { label: string; gpu?: string }) {
+  return (
+    <div className="grid aspect-video place-items-center rounded-lg bg-black">
+      <div className="flex flex-col items-center gap-3 text-sm text-text-3">
+        <div className="h-12 w-12 animate-spin rounded-full border-4 border-white/15 border-t-[#76b900]" />
+        <span>
+          {label}
+          {gpu && <span className="font-semibold text-[#9be000]"> {gpu}</span>}
+        </span>
+      </div>
     </div>
   );
 }
@@ -119,12 +151,12 @@ function GpuStream({
   streamUrl,
   title,
   gpu,
-  onFallback,
+  onFail,
 }: {
   streamUrl: string;
   title: string;
   gpu: string;
-  onFallback: () => void;
+  onFail: () => void;
 }): ReactNode {
   const [phase, setPhase] = useState<Phase>({ kind: "starting" });
   const [duration, setDuration] = useState<number | null>(null);
@@ -190,34 +222,13 @@ function GpuStream({
     };
   }, [streamUrl]);
 
-  if (phase.kind === "error") {
-    return (
-      <div className="grid aspect-video place-items-center rounded-lg bg-black p-6 text-center">
-        <div>
-          <div className="text-sm text-red-300">The GPU couldn't start this stream.</div>
-          <div className="mt-1 max-w-md text-xs text-text-4">{phase.message}</div>
-          <button
-            type="button"
-            onClick={onFallback}
-            className="mt-4 rounded-md bg-bg-3 px-3 py-1.5 text-xs text-text-1 hover:bg-bg-2"
-          >
-            Use the standard player
-          </button>
-        </div>
-      </div>
-    );
-  }
-  if (phase.kind === "starting" || phase.session.status === "starting") {
-    return (
-      <div className="grid aspect-video place-items-center rounded-lg bg-black">
-        <div className="flex flex-col items-center gap-3 text-sm text-text-3">
-          <div className="h-12 w-12 animate-spin rounded-full border-4 border-white/15 border-t-[#76b900]" />
-          <span>
-            Spinning up <span className="font-semibold text-[#9be000]">{gpu}</span> · NVENC
-          </span>
-        </div>
-      </div>
-    );
+  // Couldn't start on the GPU: fall back to the direct player, no dialog.
+  const failed = phase.kind === "error" || (phase.kind === "ready" && phase.session.status === "failed");
+  useEffect(() => {
+    if (failed) onFail();
+  }, [failed, onFail]);
+  if (failed || phase.kind !== "ready" || phase.session.status === "starting") {
+    return <Starting label="Starting on" gpu={gpu} />;
   }
   return (
     <GpuPlayer

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { SparklesIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { XMarkIcon } from "@heroicons/react/24/outline";
 import {
   getMovie,
   getTv,
@@ -14,9 +14,8 @@ import { LoadingSpinner } from "@/components/loading-spinner";
 import { ErrorState } from "@/components/error-state";
 import { VirtualCursor } from "@/components/virtual-cursor";
 import { PlayerFrame } from "@/features/player/player-frame";
-import { HlsPlayer } from "@/features/player/hls-player";
+import { AdFreeStream, readAdFreePref, useAdFreeGpu, writeAdFreePref } from "@/features/player/ad-free-player";
 import { NativeVodPlayer } from "@/features/player/native-vod-player";
-import { apiUrl } from "@/lib/api-base";
 import { isNative } from "@/lib/native";
 import { isIframeEmbedBlocked } from "@/lib/embed-origin";
 
@@ -79,7 +78,7 @@ function ResolveAndPlay({ tmdbId, type, season, episode, backHref }: ResolveAndP
   // accepting the ~30-75s extraction wait. Exception: when the page is served
   // from a raw LAN IP, VidFast's iframe refuses to play (555), so start in
   // ad-free mode. See lib/embed-origin.ts.
-  const [adFree, setAdFree] = useState(isIframeEmbedBlocked);
+  const [adFree, setAdFree] = useState(() => isIframeEmbedBlocked() || readAdFreePref());
   const [bypassCache, setBypassCache] = useState(false);
   const resolve = useResolveTitle();
   const mutate = resolve.mutate;
@@ -110,12 +109,14 @@ function ResolveAndPlay({ tmdbId, type, season, episode, backHref }: ResolveAndP
   const enableAdFree = () => {
     reset();
     setBypassCache(false);
+    writeAdFreePref(true);
     setAdFree(true);
   };
 
   const disableAdFree = () => {
     reset();
     setBypassCache(false);
+    writeAdFreePref(false);
     setAdFree(false);
   };
 
@@ -192,6 +193,7 @@ function Player({
   }, [response.resolved_at]);
 
   const selected = servers[selectedIndex];
+  const gpu = useAdFreeGpu();
   const useHls = response.stream_kind === "hls" && servers.length > 0 && !!selected;
   // adFreeRequested but extraction failed — show a "couldn't extract" notice over iframe.
   const adFreeFailed = adFreeRequested && !useHls;
@@ -224,9 +226,9 @@ function Player({
         // VITE_FLIXPOP_BASE so the relative /stream/{id}/playlist.m3u8
         // resolves to the backend (in `pnpm dev` Vite also proxies, but
         // the helper is harmless either way).
-        <HlsPlayer
+        <AdFreeStream
           key={selected.m3u8_url}
-          m3u8Url={apiUrl(selected.m3u8_url ?? "")}
+          streamUrl={selected.m3u8_url ?? ""}
           title={response.canonical_title}
           posterUrl={posterUrl}
           onRefreshSource={onRefreshSource}
@@ -259,8 +261,7 @@ function Player({
               onClick={onDisableAdFree}
               className="inline-flex items-center gap-2 rounded-md border border-emerald-700/40 bg-emerald-900/30 px-3 py-1.5 text-sm font-medium text-emerald-300 hover:bg-emerald-900/50"
             >
-              <SparklesIcon className="h-4 w-4" />
-              Ad-free on
+              Ad-free on{gpu ? ` · ${gpu}` : ""}
               <XMarkIcon className="h-3.5 w-3.5 opacity-60" />
             </button>
           ) : (
@@ -269,8 +270,7 @@ function Player({
               disabled={isRefreshing}
               className="inline-flex items-center gap-2 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-50"
             >
-              <SparklesIcon className="h-4 w-4" />
-              Try ad-free mode
+              Ad-free{gpu ? ` · ${gpu}` : ""}
               <span className="text-[10px] uppercase tracking-wider opacity-70">
                 ~30-75s
               </span>
