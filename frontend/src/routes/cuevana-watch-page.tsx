@@ -21,7 +21,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { SparklesIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { XMarkIcon } from "@heroicons/react/24/outline";
 
 import {
   cuevanaEmbed,
@@ -46,7 +46,7 @@ import {
 import { ErrorState } from "@/components/error-state";
 import { LoadingSpinner } from "@/components/loading-spinner";
 import { VirtualCursor } from "@/components/virtual-cursor";
-import { AdFreeStream } from "@/features/player/ad-free-player";
+import { AdFreeStream, useAdFreeGpu, useStickyAdFree } from "@/features/player/ad-free-player";
 import { NativeVodPlayer } from "@/features/player/native-vod-player";
 import { apiUrl } from "@/lib/api-base";
 import { cn } from "@/lib/cn";
@@ -123,7 +123,7 @@ export function CuevanaWatchPage({ type }: Props) {
   // Iframe is the default UX; users opt into ad-free with the button.
   // Ad-free spends ~10-25s in patchright extracting a direct stream
   // URL, so we never enable it by default.
-  const [adFree, setAdFree] = useState(false);
+  const [adFree, setAdFree] = useStickyAdFree();
 
   // Lift the embed query here so the toggle, Player, and AdFreePlayer
   // share one source of truth. When `embeds` is empty (some cuevana
@@ -242,7 +242,7 @@ function RepelisplusBranch({
   season: number;
   episode: number;
 }) {
-  const [adFree, setAdFree] = useState(false);
+  const [adFree, setAdFree] = useStickyAdFree();
   const embedsQuery = useQuery<RepelisplusEmbedsResponse>({
     queryKey:
       type === "movie"
@@ -456,7 +456,6 @@ function RepelisplusAdFreePlayer({
           onClick={onDisable}
           className="inline-flex items-center gap-1 rounded-md border border-emerald-700/40 bg-emerald-900/30 px-2 py-1 font-medium text-emerald-300 hover:bg-emerald-900/50"
         >
-          <SparklesIcon className="h-3.5 w-3.5" />
           Sin anuncios
           <XMarkIcon className="h-3 w-3 opacity-60" />
         </button>
@@ -542,7 +541,6 @@ function RepelisplusFallbackPrompt({
           onClick={onTry}
           className="mt-4 inline-flex items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover"
         >
-          <SparklesIcon className="h-4 w-4" />
           Probar repelisplus
           <span className="text-[10px] uppercase tracking-wider opacity-70">
             ~20-40s
@@ -554,6 +552,7 @@ function RepelisplusFallbackPrompt({
 }
 
 function AdFreeToggle({ onEnable }: { onEnable: () => void }) {
+  const gpu = useAdFreeGpu();
   // Visual mirror of the TMDB watch page's "Try ad-free mode" button.
   // Wait time messaging matches what cuevana extraction actually takes
   // (~10-25s for the patchright-driven path, slower than VidFast's
@@ -565,8 +564,7 @@ function AdFreeToggle({ onEnable }: { onEnable: () => void }) {
         onClick={onEnable}
         className="inline-flex items-center gap-2 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:bg-accent-hover"
       >
-        <SparklesIcon className="h-4 w-4" />
-        Modo sin anuncios
+        Sin anuncios{gpu ? ` · ${gpu}` : ""}
         <span className="text-[10px] uppercase tracking-wider opacity-70">
           ~10-25s
         </span>
@@ -728,7 +726,6 @@ function AdFreePlayer({
           onClick={onDisable}
           className="inline-flex items-center gap-1 rounded-md border border-emerald-700/40 bg-emerald-900/30 px-2 py-1 font-medium text-emerald-300 hover:bg-emerald-900/50"
         >
-          <SparklesIcon className="h-3.5 w-3.5" />
           Sin anuncios
           <XMarkIcon className="h-3 w-3 opacity-60" />
         </button>
