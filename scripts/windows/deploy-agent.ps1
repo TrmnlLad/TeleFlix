@@ -172,8 +172,17 @@ function Install {
     Setup-Git
     # A hidden launcher: powershell.exe -WindowStyle Hidden still flashes a console every minute.
     $vbs = Join-Path $Dir "run-hidden.vbs"
-    $cmd = "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""$PSCommandPath"" run"
-    Set-Content -Path $vbs -Encoding ascii -Value "CreateObject(""WScript.Shell"").Run ""$($cmd -replace '"', '""')"", 0, True"
+    # VBScript string: every " inside must be doubled. Built with -f, because a
+    # '""' inside a "..." subexpression collapses to '"' and breaks the quoting.
+    $cmd = 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" run' -f $PSCommandPath
+    $line = 'CreateObject("WScript.Shell").Run "{0}", 0, True' -f ($cmd -replace '"', '""')
+    Set-Content -Path $vbs -Encoding ascii -Value $line
+    # Prove the launcher works before scheduling it: a broken one would show an
+    # error dialog every minute. cscript //B reports errors through the exit
+    # code instead of a dialog. This also runs the first deploy pass.
+    Write-Output "Testing the launcher (runs one deploy pass; a first install rebuilds the stack)..."
+    & cscript.exe //NoLogo //B $vbs
+    if ($LASTEXITCODE -ne 0) { Write-Output "Launcher test failed (exit $LASTEXITCODE); task not installed."; exit 1 }
     $action = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$vbs`""
     $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
     $logon = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
