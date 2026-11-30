@@ -23,6 +23,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The Docker build + smoke test takes minutes, so it only runs when something
+  # it exercises changed. backend/frontend always run: the deploy agents wait on them.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      docker: ${{ steps.filter.outputs.docker }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3.0.2
+        id: filter
+        with:
+          filters: |
+            docker:
+              - "**/Dockerfile"
+              - ".dockerignore"
+              - "**/.dockerignore"
+              - "docker-compose*.yml"
+              - "frontend/docker/**"
+              - "observability/**"
+              - "scripts/docker-smoke.sh"
+              - "backend/pyproject.toml"
+              - "backend/uv.lock"
+              - "frontend/package.json"
+              - "frontend/pnpm-lock.yaml"
+              - ".github/workflows/ci.yml"
+
   backend:
     name: backend
     runs-on: ubuntu-latest
@@ -79,6 +110,8 @@ jobs:
 
   docker:
     name: docker
+    needs: changes
+    if: needs.changes.outputs.docker == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
