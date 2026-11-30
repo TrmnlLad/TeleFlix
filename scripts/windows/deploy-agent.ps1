@@ -38,7 +38,7 @@ function Log([string]$m) {
     Write-Output $line
 }
 
-function Git { & git -C $Repo @args 2>&1; }
+function Git { & git.exe -C $Repo @args 2>&1 }  # git.exe: PowerShell names ignore case, so plain `git` would call this function
 
 function EnvValue([string]$name, [string]$default = "") {
     $f = Join-Path $Repo ".env"
