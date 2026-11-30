@@ -302,3 +302,9 @@ def test_best_variant_picks_highest_bandwidth_on_same_origin() -> None:
     assert pick_best_variant("#EXTM3U\n#EXTINF:4,\nseg1.ts\n", url) is None
     offsite = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttps://evil.example/x.m3u8\n"
     assert pick_best_variant(offsite, url) is None
+
+
+def test_hls_sources_accept_extensionless_segments() -> None:
+    args = fc.url_source("http://h/x.m3u8").args
+    assert args[args.index("-extension_picky") + 1] == "0"
+    assert "-extension_picky" not in fc.url_source("http://h/movie.mp4").args
