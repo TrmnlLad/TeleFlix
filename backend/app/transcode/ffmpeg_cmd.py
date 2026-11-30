@@ -105,6 +105,10 @@ def url_source(url: str, *, vod: bool = False) -> SourceInput:
     that keeps every segment, so the whole title becomes seekable as the GPU
     gets through it, instead of a live sliding window."""
     pace = ("-readrate", "4", "-readrate_initial_burst", "30") if vod else ()
+    # Proxied HLS often serves segments at extension-less URLs (".../segment").
+    # ffmpeg >= 7.1 rejects those as "Invalid data" unless told not to check.
+    if ".m3u8" in url:
+        pace = (*pace, "-extension_picky", "0", "-allowed_extensions", "ALL")
     return SourceInput(
         args=(
             *pace,
