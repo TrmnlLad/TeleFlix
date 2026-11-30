@@ -117,7 +117,12 @@ export function GpuPlayer({
       fragLoadingMaxRetry: 6,
     });
     hlsRef.current = hls;
+    // Retry budget for fatal errors; refilled after every good fragment, so a
+    // long movie can ride out many transient hiccups.
     let recoveries = 0;
+    hls.on(Hls.Events.FRAG_LOADED, () => {
+      recoveries = 0;
+    });
     hls.on(Hls.Events.MANIFEST_PARSED, (_e, data) => {
       setLevels(data.levels);
       if (prefsRef.current.level >= 0 && prefsRef.current.level < data.levels.length) {
@@ -130,9 +135,13 @@ export function GpuPlayer({
     hls.on(Hls.Events.FRAG_LOADED, () => setBandwidth(hls.bandwidthEstimate));
     hls.on(Hls.Events.ERROR, (_e, data) => {
       if (!data.fatal) return;
-      if (recoveries < 6 && data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+      // A truncated or empty playlist read (levelParsingError) is transient
+      // too: reload rather than give up.
+      const transient =
+        data.type === Hls.ErrorTypes.NETWORK_ERROR || data.details === Hls.ErrorDetails.LEVEL_PARSING_ERROR;
+      if (recoveries < 8 && transient) {
         recoveries += 1;
-        window.setTimeout(() => hls.startLoad(), 1500);
+        window.setTimeout(() => hls.startLoad(), 1000 * recoveries);
       } else if (recoveries < 6 && data.type === Hls.ErrorTypes.MEDIA_ERROR) {
         recoveries += 1;
         hls.recoverMediaError();

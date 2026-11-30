@@ -308,3 +308,11 @@ def test_hls_sources_accept_extensionless_segments() -> None:
     args = fc.url_source("http://h/x.m3u8").args
     assert args[args.index("-extension_picky") + 1] == "0"
     assert "-extension_picky" not in fc.url_source("http://h/movie.mp4").args
+
+
+def test_playlists_are_written_atomically() -> None:
+    for src in (fc.url_source("http://h/x.m3u8"), fc.url_source("http://h/x.m3u8", vod=True)):
+        cmd = fc.build_command("ffmpeg", _plan("libx264", source=src))
+        assert "temp_file" in cmd[cmd.index("-hls_flags") + 1]
+    args = fc.url_source("http://h/x.m3u8").args
+    assert args[args.index("-seg_max_retry") + 1] == "5"
