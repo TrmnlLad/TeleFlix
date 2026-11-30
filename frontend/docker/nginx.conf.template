@@ -32,7 +32,7 @@ server {
     }
 
     # Every prefix the backend owns (keep in step with vite.config.ts).
-    location ~ ^/(resolve|healthz|readyz|version|stream|iptv|profiles|accounts|repelisplus|transcode|metrics|docs|redoc|openapi\.json)(/|$|\?) {
+    location ~ ^/(resolve|auth|healthz|readyz|version|stream|iptv|profiles|accounts|repelisplus|transcode|metrics|docs|redoc|openapi\.json)(/|$|\?) {
         proxy_pass http://${BACKEND_UPSTREAM};
         proxy_read_timeout 5m;
     }

@@ -32,12 +32,15 @@ those edits are gone.
 ## Public hostname (teleflix.kurtschrute.xyz)
 
 Outside the LAN, TeleFlix is reached through the machine's existing Cloudflare
-Tunnel and is gated by **Cloudflare Access**: only the allowed emails get in,
-after a one-time code. Everyone else is stopped at Cloudflare and never reaches
-this machine.
+Tunnel and is gated by a **PIN** (`app/middleware/pin_gate.py`). Every request
+that arrives through the tunnel needs a signed session cookie (30 days) from
+`POST /auth/pin`; LAN requests never ask. Set `PUBLIC_PIN` in `backend/.env`
+(with no PIN set, tunnel traffic is refused). Wrong guesses lock the IP after
+5 tries for 15 min, and everyone after 20 failures in an hour. Changing the PIN
+signs every device out. `/metrics` is never served publicly.
 
 ```
-browser ──https──▶ Cloudflare Access ──▶ tunnel ──▶ 127.0.0.1:4175  com.teleflix.web
+browser ──https──▶ Cloudflare ──▶ tunnel ──────── ──▶ 127.0.0.1:4175  com.teleflix.web
                                                    (vite preview: built bundle + API proxy)
 LAN devices ──────────────────────────────────────▶ :5174           com.teleflix.frontend (dev server)
 ```

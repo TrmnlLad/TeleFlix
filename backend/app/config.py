@@ -294,6 +294,22 @@ class Settings(BaseSettings):
         "sources from it (e.g. http://192.168.0.226:8001).",
     )
 
+    # Public hostname PIN gate (app/middleware/pin_gate.py). Only requests that
+    # arrive through Cloudflare Tunnel are gated; LAN use never asks for a PIN.
+    public_pin: str = Field(
+        default="",
+        description="PIN required for tunnel traffic. Empty = tunnel traffic is refused outright.",
+    )
+    public_pin_secret: str = Field(
+        default="",
+        description="HMAC key for the PIN session cookie. Empty = a random key kept in "
+        ".cache/pin-gate.key. Changing it (or the PIN) signs everyone out.",
+    )
+    public_hosts: str = Field(
+        default="teleflix.kurtschrute.xyz",
+        description="Comma-separated hostnames treated as public even without Cloudflare headers.",
+    )
+
     @field_validator("log_level")
     @classmethod
     def _normalize_log_level(cls, v: str) -> str:
