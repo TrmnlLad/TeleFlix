@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createBrowserRouter } from "react-router-dom";
 import { router } from "@/App";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { PinGate } from "@/components/pin-gate";
 import { installIosViewportFix } from "@/lib/ios-viewport-fix";
 import "@/index.css";
 
@@ -32,7 +33,9 @@ if (!rootEl) {
     <StrictMode>
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
-          <RouterProvider router={browserRouter} />
+          <PinGate>
+            <RouterProvider router={browserRouter} />
+          </PinGate>
         </QueryClientProvider>
       </ErrorBoundary>
     </StrictMode>,

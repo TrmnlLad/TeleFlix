@@ -49,6 +49,7 @@ const opts = { target: API, changeOrigin: false, xfwd: true };
 const proxy = {
   "/resolve": opts,
   "/healthz": opts,
+  "/auth": opts,
   "/readyz": opts,
   "/version": opts,
   "/stream": opts,

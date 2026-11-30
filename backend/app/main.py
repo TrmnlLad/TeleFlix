@@ -205,6 +205,12 @@ def create_app() -> FastAPI:
         max_age=86_400,
     )
 
+    # Outermost: public (tunnel) requests need the PIN cookie before anything
+    # else runs. LAN requests pass straight through.
+    from app.middleware.pin_gate import register_pin_gate
+
+    register_pin_gate(app)
+
     register_error_handlers(app)
 
     app.include_router(resolve.router)
