@@ -11,3 +11,8 @@ src/api/flixpop/schema.ts
 .eslintcache
 .tsbuildinfo
 *.tsbuildinfo
+
+# Public (tunnel) bundle built by the deploy agent
+dist-public
+dist-public.next
+dist-public.prev

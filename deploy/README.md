@@ -28,3 +28,26 @@ The outcome shows on the commit as the `deploy/production` status, and in
 server runs the ones in `~/.teleflix-deploy` and `~/Library/LaunchAgents`.
 Never edit files in the server's checkout by hand; the agent waits until
 those edits are gone.
+
+## Public hostname (teleflix.kurtschrute.xyz)
+
+Outside the LAN, TeleFlix is reached through the machine's existing Cloudflare
+Tunnel and is gated by **Cloudflare Access**: only the allowed emails get in,
+after a one-time code. Everyone else is stopped at Cloudflare and never reaches
+this machine.
+
+```
+browser ──https──▶ Cloudflare Access ──▶ tunnel ──▶ 127.0.0.1:4175  com.teleflix.web
+                                                   (vite preview: built bundle + API proxy)
+LAN devices ──────────────────────────────────────▶ :5174           com.teleflix.frontend (dev server)
+```
+
+- `com.teleflix.web` (plist in this folder) serves `frontend/dist-public` on
+  loopback only. The deploy agent rebuilds it on every frontend change
+  (`deployer.py --build-public` does it by hand) and rolls it back on failure.
+- Rewritten HLS URLs use the browser's origin. Behind the tunnel and the Vite
+  proxy, `X-Forwarded-Proto` arrives as `https,http`, so the backend takes the
+  first hop (`public_origin` in `app/api/cuevana_stream_proxy.py`).
+- Tunnel ingress lives in `~/.cloudflared/config.yml`, which is shared with
+  Audra. Adding a hostname needs a tunnel restart (a few seconds of downtime
+  for both apps).

@@ -28,6 +28,7 @@ Controls:
   touch ~/.teleflix-deploy/PAUSED   stop deploying (remove the file to resume)
   deployer.py --once --dry-run      show what would happen, change nothing
   deployer.py --retry               forget the last failed commit and retry
+  deployer.py --build-public        rebuild the public (tunnel) bundle now
 """
 from __future__ import annotations
 
@@ -35,6 +36,7 @@ import argparse
 import fcntl
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -68,6 +70,12 @@ FRONTEND_LABEL = f"gui/{UID}/com.teleflix.frontend"
 BACKEND_PORT = 8001
 HEALTH_URL = f"http://127.0.0.1:{BACKEND_PORT}/healthz"
 FRONTEND_URL = "http://127.0.0.1:5174/"
+#: The public hostname (Cloudflare Tunnel) is served a built bundle, not the
+#: dev server: one request per asset instead of hundreds of ES modules.
+WEB_LABEL = f"gui/{UID}/com.teleflix.web"
+WEB_PLIST = Path.home() / "Library/LaunchAgents/com.teleflix.web.plist"
+WEB_URL = "http://127.0.0.1:4175/"
+PUBLIC_DIST = "dist-public"
 
 #: While someone is streaming, a backend restart waits, at most this long.
 MAX_STREAM_DEFER_SEC = 15 * 60
@@ -208,6 +216,38 @@ def verify_in_stage(sha: str) -> None:
 
 
 # ── Deploy steps ────────────────────────────────────────────────────────────
+def build_public() -> bool:
+    """Build the public bundle beside the live one and swap it in.
+
+    Returns False (and does nothing) when the public web service is not
+    installed on this machine. The previous bundle is kept as
+    dist-public.prev for rollback.
+    """
+    if not WEB_PLIST.exists():
+        return False
+    frontend = PROD / "frontend"
+    nxt, live, prev = (frontend / f"{PUBLIC_DIST}{s}" for s in (".next", "", ".prev"))
+    shutil.rmtree(nxt, ignore_errors=True)
+    run([PNPM, "exec", "vite", "build", "--outDir", nxt.name, "--emptyOutDir"], frontend)
+    if not (nxt / "index.html").exists():
+        raise StepFailed("public build produced no index.html")
+    shutil.rmtree(prev, ignore_errors=True)
+    if live.exists():
+        live.rename(prev)
+    nxt.rename(live)
+    kickstart(WEB_LABEL)  # vite preview indexes files at start
+    return True
+
+
+def restore_public() -> None:
+    frontend = PROD / "frontend"
+    live, prev = frontend / PUBLIC_DIST, frontend / f"{PUBLIC_DIST}.prev"
+    if prev.exists() and WEB_PLIST.exists():
+        shutil.rmtree(live, ignore_errors=True)
+        prev.rename(live)
+        kickstart(WEB_LABEL)
+
+
 def kickstart(label: str) -> None:
     run(["launchctl", "kickstart", "-k", label], PROD, timeout=60)
 
@@ -247,13 +287,17 @@ def deploy(current: str, target: str, state: dict) -> None:
             kickstart(BACKEND_LABEL)
         if restart_frontend:
             kickstart(FRONTEND_LABEL)
+        public = frontend_changed and build_public()
         if not wait_ok(HEALTH_URL):
             raise StepFailed("backend did not report healthy after the deploy")
         if not wait_ok(FRONTEND_URL):
             raise StepFailed("frontend did not answer after the deploy")
+        if public and not wait_ok(WEB_URL):
+            raise StepFailed("public web did not answer after the deploy")
     except Exception as exc:
         log(f"deploy of {target[:8]} FAILED, rolling back to {current[:8]}: {exc}")
-        rollback(current, backend_changed, restart_frontend, deps_py, deps_js)
+        rollback(current, backend_changed, restart_frontend, deps_py, deps_js,
+                 frontend_changed)
         state["last_failed"] = target
         save_state(state)
         post_status(target, "failure", f"Deploy failed and was rolled back: {str(exc)[:80]}")
@@ -264,11 +308,12 @@ def deploy(current: str, target: str, state: dict) -> None:
     save_state(state)
     post_status(target, "success", "Deployed to the home server")
     log(f"deployed {target[:8]} (backend={'restarted' if backend_changed else 'untouched'}, "
-        f"frontend={'restarted' if restart_frontend else ('hot-reloaded' if frontend_changed else 'untouched')})")
+        f"frontend={'restarted' if restart_frontend else ('hot-reloaded' if frontend_changed else 'untouched')}"
+        f"{', public bundle rebuilt' if public else ''})")
 
 
 def rollback(previous: str, backend_changed: bool, restart_frontend: bool,
-             deps_py: bool, deps_js: bool) -> None:
+             deps_py: bool, deps_js: bool, frontend_changed: bool = False) -> None:
     """Put the server back as it was. Untracked and ignored files (databases,
     .env, notes, certs) are never touched by `reset --hard`."""
     try:
@@ -281,6 +326,8 @@ def rollback(previous: str, backend_changed: bool, restart_frontend: bool,
             kickstart(BACKEND_LABEL)
         if restart_frontend:
             kickstart(FRONTEND_LABEL)
+        if frontend_changed:
+            restore_public()
         healthy = wait_ok(HEALTH_URL) and wait_ok(FRONTEND_URL)
         log("rollback complete, server healthy again" if healthy
             else "ROLLBACK DID NOT RESTORE HEALTH, manual attention needed")
@@ -361,6 +408,8 @@ def main() -> int:
     parser.add_argument("--once", action="store_true", help="run one cycle (default)")
     parser.add_argument("--dry-run", action="store_true", help="change nothing")
     parser.add_argument("--retry", action="store_true", help="retry the last failed commit")
+    parser.add_argument("--build-public", action="store_true",
+                        help="(re)build the public bundle for the current checkout and exit")
     args = parser.parse_args()
     DRY_RUN = args.dry_run
     HOME.mkdir(parents=True, exist_ok=True)
@@ -370,6 +419,10 @@ def main() -> int:
         except BlockingIOError:
             return 0  # a deploy is already running
         try:
+            if args.build_public:
+                ok = build_public() and wait_ok(WEB_URL)
+                log(f"public bundle {'rebuilt and serving' if ok else 'NOT built (service missing or unhealthy)'}")
+                return 0 if ok else 1
             once(retry=args.retry)
         except Exception as exc:  # noqa: BLE001 (the next cycle retries)
             log(f"deploy cycle error: {exc}")
