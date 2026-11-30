@@ -1,13 +1,71 @@
 # TeleFlix
 
-A personal, multi-platform streaming app for your home network.
+A self-hosted streaming platform for the home network (live TV, movies and shows on web, phones and an Android TV app) with an **NVIDIA GPU transcoding pipeline** that can run on a remote GPU worker.
 
-- **Live TV** — watches IPTV channels from your own Xtream-Codes provider, with a Netflix-style channel rail (region/category filtering, EPG "now playing" data, multi-account slot pool so two TVs don't fight over one stream).
-- **Movies & TV shows** — searches TMDB, embeds the player from a third-party source (VidFast.pro). Click-to-enable "ad-free" mode runs a stealth-patched Chromium scrape (`patchright`) that returns a direct m3u8 to the built-in player. Default playback is the embedded iframe (works everywhere, includes the source's ads). Ad-free is opt-in per movie.
-- **Profiles** — a Netflix-style profile picker so different family members / TVs get their own state and (optionally) their own pinned IPTV account.
-- **Runs anywhere** — Linux box, Mac, Raspberry Pi 4 with Android (LineageOS / KonstaKANG ATV) for a TV-friendly remote-control UI, or just open it in a browser on your phone.
+![TeleFlix home](docs/screenshots/home.jpg)
 
-You bring your own Xtream-Codes IPTV credentials and a free TMDB API key. TeleFlix is the player — it doesn't ship any content, channels, or accounts.
+## Highlights
+
+- **Zero-copy GPU transcoding.** Streams are re-encoded entirely on the GPU (NVDEC → `scale_cuda` → NVENC, frames never leave VRAM) into an adaptive 1080p / 720p / 480p HLS ladder.
+- **Measured, not claimed.** The built-in benchmark ramps concurrent real-time streams per encoder. On an RTX 5070, `h264_nvenc` sustained **12 concurrent 1080p60 → 720p streams vs. 9 on a Ryzen 7 8700F (libx264)**, and at 9 streams host CPU fell from **77% to 13% (−83%)**.
+- **Distributed GPU worker.** A controller with no NVIDIA GPU (a Mac) hands sessions to a remote RTX 5070 worker over a token-authenticated REST API, relays its HLS output, and falls back to local encoding when the worker is unreachable.
+- **Custom player.** hls.js player with a seek bar that shows the GPU-encoded, buffered and played ranges, quality switching, keyboard shortcuts, and a live stats panel (pipeline, encode speed, how far ahead the GPU is).
+- **Observability.** Prometheus metrics and a provisioned Grafana dashboard: GPU / NVENC / NVDEC utilization, VRAM, power, per-session fps and speed.
+- **Ships itself.** GitHub Actions CI (220+ backend tests, type check, build, Docker smoke test) and pull-based deploy agents on macOS and Windows that verify, deploy, health-check and roll back.
+- **Public access, gated.** Exposed through Cloudflare Tunnel behind a server-side PIN gate with HMAC-signed sessions and brute-force lockout; LAN use stays frictionless.
+
+![GPU Lab: CPU vs. GPU side by side, live load and benchmark](docs/screenshots/gpu-lab.jpg)
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    B[Browser / phone]
+    TV[Android TV app<br/>Capacitor]
+  end
+
+  CF[Cloudflare Tunnel<br/>+ PIN gate]
+
+  subgraph Controller["Controller (macOS)"]
+    WEB[React + Vite<br/>static bundle, API proxy]
+    API[FastAPI backend]
+    TM[Transcode manager<br/>sessions, reaper, telemetry]
+    DB[(SQLite<br/>profiles)]
+    PROM[Prometheus /metrics]
+  end
+
+  subgraph Worker["GPU worker (Windows, Docker + WSL2)"]
+    WAPI[FastAPI worker API<br/>X-Teleflix-Worker-Token]
+    FF["FFmpeg<br/>NVDEC → scale_cuda → NVENC"]
+    GPU[(RTX 5070)]
+  end
+
+  SRC[Live TV / VOD sources]
+  GRAF[Grafana]
+
+  B & TV -->|HTTPS| CF --> WEB --> API
+  API --> DB
+  API --> TM
+  TM -->|"local encode<br/>(VideoToolbox / CPU)"| TM
+  TM -->|"create session<br/>relay HLS"| WAPI --> FF --> GPU
+  FF -->|pull source| API
+  API --> SRC
+  PROM --> GRAF
+  API --- PROM
+```
+
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| Frontend | React, TypeScript, Vite, Tailwind CSS, TanStack Query, hls.js, Capacitor (Android TV) |
+| Backend | Python, FastAPI, Pydantic, SQLAlchemy + Alembic, SQLite, httpx, structlog |
+| Media / GPU | FFmpeg (jellyfin-ffmpeg), NVIDIA NVENC / NVDEC, CUDA filters, HLS ABR |
+| Infra | Docker Compose (GPU passthrough), Nginx, Prometheus, Grafana, GitHub Actions, Cloudflare Tunnel |
+| Testing | pytest (220+ tests), TypeScript, Docker smoke test |
+
+TeleFlix doesn't ship any content, channels or accounts: you bring your own IPTV provider and a TMDB API key.
 
 ## What you need
 
