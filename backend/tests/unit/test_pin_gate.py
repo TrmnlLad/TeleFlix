@@ -103,3 +103,18 @@ def test_no_pin_configured_fails_closed(client: TestClient, monkeypatch: pytest.
     assert client.get("/profiles", headers=CF).status_code == 403
     assert client.post("/auth/pin", json={"pin": ""}, headers=CF).status_code == 403
     assert client.get("/profiles").status_code == 200
+
+
+def test_tunnel_http_redirects_to_https(client: TestClient) -> None:
+    r = client.get("/profiles?x=1", headers={**CF, "x-forwarded-proto": "http,http",
+                   "x-forwarded-host": "teleflix.kurtschrute.xyz"}, follow_redirects=False)
+    assert r.status_code == 308
+    assert r.headers["location"] == "https://teleflix.kurtschrute.xyz/profiles?x=1"
+
+
+def test_tunnel_https_sends_hsts_and_lan_does_not(client: TestClient) -> None:
+    r = client.get("/auth/status", headers={**CF, "x-forwarded-proto": "https,http"})
+    assert r.headers["strict-transport-security"].startswith("max-age=")
+    assert "strict-transport-security" not in client.get("/auth/status").headers
+    lan = client.get("/profiles", headers={"x-forwarded-proto": "http"})
+    assert lan.status_code == 200

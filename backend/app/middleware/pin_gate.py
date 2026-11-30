@@ -145,6 +145,18 @@ def _cookie(headers: dict[str, str]) -> str | None:
     return None
 
 
+def _with_hsts(send: Any) -> Any:
+    """Tell browsers to use https for this host from now on."""
+
+    async def wrapped(message: dict[str, Any]) -> None:
+        if message["type"] == "http.response.start":
+            message = {**message, "headers": [*message.get("headers", []),
+                       (b"strict-transport-security", b"max-age=31536000")]}
+        await send(message)
+
+    return wrapped
+
+
 async def _reply(send: Any, status: int, code: str, message: str) -> None:
     body = json.dumps({"error": {"code": code, "message": message}}).encode()
     await send({"type": "http.response.start", "status": status, "headers": [
@@ -164,6 +176,19 @@ class PinGateMiddleware:
         if not is_public(headers):
             return await self.app(scope, receive, send)
         path = scope.get("path", "")
+        # Over plain http the Secure session cookie can't be stored, so a
+        # browser would pass the PIN and then fail every call. Force https.
+        proto = headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+        if proto == "http" and scope["type"] == "http":
+            host = headers.get("x-forwarded-host", headers.get("host", "")).split(",")[0].strip()
+            qs = scope.get("query_string", b"").decode("latin-1")
+            location = f"https://{host}{path}" + (f"?{qs}" if qs else "")
+            await send({"type": "http.response.start", "status": 308, "headers": [
+                (b"location", location.encode("latin-1")), (b"content-length", b"0")]})
+            await send({"type": "http.response.body", "body": b""})
+            return None
+        if proto == "https" and scope["type"] == "http":
+            send = _with_hsts(send)
         if path.startswith(LAN_ONLY_PREFIXES):
             return await _reply(send, 404, "NOT_FOUND", "Not available on the public site.")
         if path in OPEN_PATHS:
