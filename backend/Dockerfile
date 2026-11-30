@@ -68,9 +68,9 @@ ENV PROFILES_DB_PATH=/data/teleflix-profiles.sqlite \
     IPTV_EPG_DB_PATH=/data/iptv-epg.sqlite \
     IPTV_EPG_IMPORT_DIR=/data/iptv-epg-imports \
     TELEFLIX_REPORT_DIR=/data/benchmarks \
-    TRANSCODE_WORK_DIR=/tmp/teleflix-transcode \
+    TRANSCODE_WORK_DIR=/data/transcode \
     NVIDIA_DRIVER_CAPABILITIES=compute,video,utility
-RUN mkdir -p /data /app/.cache && chown app:app /data /app/.cache
+RUN mkdir -p /data/transcode /app/.cache && chown -R app:app /data /app/.cache
 VOLUME ["/data"]
 
 USER app

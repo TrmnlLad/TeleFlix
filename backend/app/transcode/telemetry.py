@@ -55,6 +55,7 @@ def snapshot() -> dict[str, Any]:
             "transcode_cpu_percent": round(sum(s["cpu_percent"] for s in active), 1),
             "aggregate_fps": round(sum(s["fps"] for s in active), 1),
         },
+        "work_dir_free_mib": mgr.free_bytes() // 2**20,
     }
 
 
@@ -73,6 +74,12 @@ class TeleflixCollector(Collector):
         for enc, n in by_enc.items():
             sessions.add_metric([enc], n)
         yield sessions
+
+        free = GaugeMetricFamily(
+            "teleflix_transcode_workdir_free_bytes", "Free space where HLS output is written"
+        )
+        free.add_metric([], float(mgr.free_bytes()))
+        yield free
 
         fps = GaugeMetricFamily(
             "teleflix_transcode_fps", "Frames per second per session", labels=["session", "encoder"]

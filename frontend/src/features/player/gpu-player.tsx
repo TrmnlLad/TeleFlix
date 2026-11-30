@@ -61,6 +61,7 @@ export function GpuPlayer({
   sourceDuration,
   title,
   gpuName,
+  onPosition,
 }: {
   src: string;
   session: Session;
@@ -68,12 +69,16 @@ export function GpuPlayer({
   sourceDuration: number | null;
   title: string;
   gpuName: string;
+  /** Reports playback position, so a fallback player can resume there. */
+  onPosition?: (seconds: number) => void;
 }): ReactNode {
   const wrapRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const hideTimer = useRef<number | undefined>(undefined);
   const prefsRef = useRef<Prefs>(readPrefs());
+  const onPositionRef = useRef(onPosition);
+  onPositionRef.current = onPosition;
 
   const [playing, setPlaying] = useState(false);
   const [waiting, setWaiting] = useState(true);
@@ -163,6 +168,7 @@ export function GpuPlayer({
     if (!v) return;
     const onTime = () => {
       setTime(v.currentTime);
+      onPositionRef.current?.(v.currentTime);
       const b = v.buffered;
       for (let i = 0; i < b.length; i++) {
         if (b.start(i) <= v.currentTime + 0.5 && b.end(i) >= v.currentTime) {

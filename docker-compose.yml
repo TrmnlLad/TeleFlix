@@ -37,8 +37,6 @@ services:
     volumes:
       - teleflix-data:/data
       - ${TELEFLIX_MEDIA_DIR:-./media}:/media:ro
-    tmpfs:
-      - /tmp/teleflix-transcode:size=2g,mode=1777
     shm_size: 1gb # Chromium (extractors)
     expose: ["8000"]
     logging: *logging

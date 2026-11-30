@@ -122,6 +122,7 @@ class Session:
     ended_mono: float | None = None
     vod: bool = False
     stopped: bool = False  # ended by the client (DELETE), not by finishing
+    empty_ticks: int = 0  # consecutive reaper ticks with an empty playlist
     tasks: list[asyncio.Task[Any]] = field(default_factory=list)
 
     @property
@@ -297,6 +298,11 @@ class TranscodeManager:
             raise TranscodeBadRequest(f"ladder must be one of {sorted(LADDERS)}")
         if codec not in ("h264", "hevc", "av1"):
             raise TranscodeBadRequest("codec must be h264, hevc or av1")
+        if not await self.ensure_space(2 * self.min_free_bytes()):
+            raise TranscodeCapacity(
+                "not enough disk space for a new transcode",
+                details={"free_mb": self.free_bytes() // 2**20},
+            )
         if self.active_count() >= settings.transcode_max_sessions:
             raise TranscodeCapacity(
                 f"{settings.transcode_max_sessions} transcodes are already running",
@@ -473,6 +479,57 @@ class TranscodeManager:
     def _cleanup(self, s: Session) -> None:
         shutil.rmtree(s.out_dir, ignore_errors=True)
 
+    # ── disk capacity ───────────────────────────────────────────────────
+    # A full disk doesn't make ffmpeg fail: the HLS muxer keeps going and
+    # writes 0-byte segments and playlists, which players report as parse
+    # errors. So space is managed here, before ffmpeg ever sees ENOSPC.
+    def free_bytes(self) -> int:
+        try:
+            return shutil.disk_usage(self.work_dir).free
+        except OSError:
+            return 0
+
+    @staticmethod
+    def min_free_bytes() -> int:
+        return get_settings().transcode_min_free_mb * 2**20
+
+    async def ensure_space(self, need: int) -> bool:
+        """Free up to `need` bytes: finished sessions first (oldest first), then
+        the longest-idle running ones. Evicted running sessions are marked failed,
+        so their players fall back to the direct stream instead of stalling."""
+        if self.free_bytes() >= need:
+            return True
+        for s in sorted((s for s in self.sessions.values() if not s.active),
+                        key=lambda s: s.ended_mono or 0.0):
+            self._cleanup(s)
+            self.sessions.pop(s.id, None)
+            log.warning("transcode_evicted", session=s.id, reason="disk", state="ended")
+            if self.free_bytes() >= need:
+                return True
+        for s in sorted((s for s in self.sessions.values() if s.active), key=lambda s: s.last_access):
+            await self._fail(s, "stopped to free disk space")
+            self._cleanup(s)
+            log.warning("transcode_evicted", session=s.id, reason="disk", state="running")
+            if self.free_bytes() >= need:
+                return True
+        return self.free_bytes() >= need
+
+    async def _fail(self, s: Session, error: str) -> None:
+        await self.stop(s.id)
+        s.status = "failed"
+        s.error = error
+        self.failed_total[s.encoder.name] = self.failed_total.get(s.encoder.name, 0) + 1
+
+    def _output_empty(self, s: Session) -> bool:
+        """A playlist that exists but is empty while segments exist: output is
+        no longer being written (with hls_flags temp_file this never happens
+        in normal operation)."""
+        rendition = s.out_dir / s.plan.ladder[0].name
+        try:
+            return (rendition / "index.m3u8").stat().st_size == 0 and any(rendition.glob("seg_*"))
+        except OSError:
+            return False
+
     def get(self, sid: str) -> Session:
         s = self.sessions.get(sid)
         if not s:
@@ -503,7 +560,16 @@ class TranscodeManager:
     async def reap(self) -> None:
         idle = get_settings().transcode_idle_timeout_s
         now = time.monotonic()
+        if self.free_bytes() < self.min_free_bytes():
+            log.warning("transcode_disk_low", free_mb=self.free_bytes() // 2**20)
+            await self.ensure_space(self.min_free_bytes())
         for s in list(self.sessions.values()):
+            if s.active:
+                s.empty_ticks = s.empty_ticks + 1 if self._output_empty(s) else 0
+                if s.empty_ticks >= 2:
+                    log.warning("transcode_output_empty", session=s.id)
+                    await self._fail(s, "output stopped being written (disk full?)")
+                    continue
             limit = VOD_IDLE_S if s.vod else idle
             if s.active and now - s.last_access > limit:
                 log.info("transcode_idle_stop", session=s.id, idle_s=round(now - s.last_access))

@@ -89,6 +89,8 @@ export function AdFreeStream({
   const gpu = gpuName(caps.data);
   // Which stream the GPU failed on; switching streams gives it another go.
   const [gpuFailedOn, setGpuFailedOn] = useState<string | null>(null);
+  // Where the GPU player was, so the fallback picks up mid-episode.
+  const position = useRef(0);
 
   if (caps.isLoading) return <Starting label="Connecting to the GPU" />;
   if (gpu && gpuFailedOn !== streamUrl) {
@@ -112,7 +114,14 @@ export function AdFreeStream({
             ))}
           </div>
         )}
-        <GpuStream key={streamUrl} streamUrl={streamUrl} title={title} gpu={gpu} onFail={() => setGpuFailedOn(streamUrl)} />
+        <GpuStream
+          key={streamUrl}
+          streamUrl={streamUrl}
+          title={title}
+          gpu={gpu}
+          onFail={() => setGpuFailedOn(streamUrl)}
+          onPosition={(t) => (position.current = t)}
+        />
       </div>
     );
   }
@@ -127,6 +136,7 @@ export function AdFreeStream({
       servers={servers}
       selectedServer={selectedServer}
       onServerChange={onServerChange}
+      startAt={gpuFailedOn === streamUrl ? position.current : undefined}
     />
   );
 }
@@ -152,11 +162,13 @@ function GpuStream({
   title,
   gpu,
   onFail,
+  onPosition,
 }: {
   streamUrl: string;
   title: string;
   gpu: string;
   onFail: () => void;
+  onPosition: (seconds: number) => void;
 }): ReactNode {
   const [phase, setPhase] = useState<Phase>({ kind: "starting" });
   const [duration, setDuration] = useState<number | null>(null);
@@ -237,6 +249,7 @@ function GpuStream({
       sourceDuration={duration}
       title={title}
       gpuName={gpu}
+      onPosition={onPosition}
     />
   );
 }
