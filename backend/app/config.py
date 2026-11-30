@@ -265,7 +265,14 @@ class Settings(BaseSettings):
     )
     transcode_work_dir: str = Field(
         default="",
-        description="Where HLS output is written. Empty → system temp dir.",
+        description="Where HLS output is written. Empty → system temp dir. VOD sessions keep "
+        "every segment (~1 GB per hour per rendition), so put this on a real disk.",
+    )
+    transcode_min_free_mb: int = Field(
+        default=1024,
+        ge=64,
+        description="Free space to keep in the work dir. Below it, finished sessions are "
+        "evicted, then the longest-idle ones; new sessions need twice this to start.",
     )
     transcode_media_dir: str = Field(
         default="",

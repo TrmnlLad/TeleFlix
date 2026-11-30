@@ -34,6 +34,8 @@ interface Props {
   servers?: ServerOption[];
   selectedServer?: string;
   onServerChange?: (serverName: string) => void;
+  /** Start here (seconds), e.g. when taking over from the GPU player. */
+  startAt?: number;
 }
 
 type Status = "loading" | "ready" | "error";
@@ -47,6 +49,7 @@ export function HlsPlayer({
   servers,
   selectedServer,
   onServerChange,
+  startAt,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
@@ -73,6 +76,7 @@ export function HlsPlayer({
 
     if (Hls.isSupported()) {
       const hls = new Hls({
+        startPosition: startAt && startAt > 0 ? startAt : -1,
         // VOD-tuned config. Earlier iteration used larger buffers
         // (60s/600s/100MB) — those were too aggressive on
         // memory-constrained surfaces (Pi 4 WebView, older phones)

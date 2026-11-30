@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import shutil
+import time
 from pathlib import Path
 
 import httpx
@@ -316,3 +317,60 @@ def test_playlists_are_written_atomically() -> None:
         assert "temp_file" in cmd[cmd.index("-hls_flags") + 1]
     args = fc.url_source("http://h/x.m3u8").args
     assert args[args.index("-seg_max_retry") + 1] == "5"
+
+
+# ---------- disk capacity ----------
+
+
+def _session(m: TranscodeManager, tmp_path: Path, sid: str, *, active: bool, idle: float = 0.0):
+    from app.transcode.capabilities import EncoderStatus
+    from app.transcode.manager import Session
+
+    out = tmp_path / sid
+    (out / "720p").mkdir(parents=True)
+    s = Session(
+        id=sid, label=sid, encoder=EncoderStatus("libx264", "cpu", "h264", True, True),
+        ladder="720p", codec="h264", plan=_plan("libx264"), out_dir=out,
+    )
+    s.status = "running" if active else "ended"
+    s.ended_mono = None if active else time.monotonic() - 1
+    s.last_access = time.monotonic() - idle
+    m.sessions[sid] = s
+    return s
+
+
+def test_low_disk_evicts_finished_sessions_before_running_ones(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    m = TranscodeManager()
+    m.work_dir = tmp_path
+    done = _session(m, tmp_path, "done", active=False)
+    idle = _session(m, tmp_path, "idle", active=True, idle=300)
+    busy = _session(m, tmp_path, "busy", active=True, idle=1)
+    frees = iter([0, 0, 10**12])  # still low after evicting `done`, fine after `idle`
+    monkeypatch.setattr(m, "free_bytes", lambda: next(frees, 10**12))
+    assert asyncio.run(m.ensure_space(1)) is True
+    assert "done" not in m.sessions and not done.out_dir.exists()
+    assert idle.status == "failed" and "disk" in (idle.error or "")
+    assert busy.status == "running"
+
+
+def test_new_session_refused_when_disk_cannot_be_freed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.transcode.manager import TranscodeCapacity
+
+    m = TranscodeManager()
+    m.work_dir = tmp_path
+    monkeypatch.setattr(m, "free_bytes", lambda: 0)
+    with pytest.raises(TranscodeCapacity):
+        asyncio.run(m.create(SourceRequest(kind="demo"), self_base="http://x"))
+
+
+def test_empty_playlist_with_segments_fails_the_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    m = TranscodeManager()
+    m.work_dir = tmp_path
+    monkeypatch.setattr(m, "free_bytes", lambda: 10**12)
+    s = _session(m, tmp_path, "s1", active=True)
+    (s.out_dir / "720p" / "index.m3u8").write_bytes(b"")
+    (s.out_dir / "720p" / "seg_00001.ts").write_bytes(b"")
+    asyncio.run(m.reap())
+    assert s.status == "running"  # one tick could be a coincidence
+    asyncio.run(m.reap())
+    assert s.status == "failed" and "disk" in (s.error or "")
