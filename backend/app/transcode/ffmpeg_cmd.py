@@ -108,7 +108,9 @@ def url_source(url: str, *, vod: bool = False) -> SourceInput:
     # Proxied HLS often serves segments at extension-less URLs (".../segment").
     # ffmpeg >= 7.1 rejects those as "Invalid data" unless told not to check.
     if ".m3u8" in url:
-        pace = (*pace, "-extension_picky", "0", "-allowed_extensions", "ALL")
+        # seg_max_retry: re-fetch a failed source segment instead of skipping it
+        # (a skip becomes empty output segments).
+        pace = (*pace, "-extension_picky", "0", "-allowed_extensions", "ALL", "-seg_max_retry", "5")
     return SourceInput(
         args=(
             *pace,
@@ -312,7 +314,7 @@ def build_command(ffmpeg: str, plan: Plan) -> list[str]:
             "-hls_list_size",
             "8",
             "-hls_flags",
-            "delete_segments+independent_segments+omit_endlist",
+            "delete_segments+independent_segments+omit_endlist+temp_file",
         ]
     else:
         cmd += [
@@ -321,7 +323,9 @@ def build_command(ffmpeg: str, plan: Plan) -> list[str]:
             "-hls_playlist_type",
             "event",
             "-hls_flags",
-            "independent_segments",
+            # temp_file: playlists and segments are written to .tmp and renamed,
+            # so a player polling the playlist never reads a truncated file.
+            "independent_segments+temp_file",
         ]
     cmd += [str(out / "%v" / "index.m3u8")]
     return cmd
