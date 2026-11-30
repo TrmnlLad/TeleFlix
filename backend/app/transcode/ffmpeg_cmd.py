@@ -99,9 +99,15 @@ def demo_source(width: int = 1920, height: int = 1080, fps: int = 60) -> SourceI
     )
 
 
-def url_source(url: str) -> SourceInput:
+def url_source(url: str, *, vod: bool = False) -> SourceInput:
+    """A network stream. ``vod``: a movie/episode rather than a live channel.
+    It is read ahead of real time (a 30 s burst, then 4x) into an event playlist
+    that keeps every segment, so the whole title becomes seekable as the GPU
+    gets through it, instead of a live sliding window."""
+    pace = ("-readrate", "4", "-readrate_initial_burst", "30") if vod else ()
     return SourceInput(
         args=(
+            *pace,
             "-reconnect",
             "1",
             "-reconnect_streamed",
@@ -113,7 +119,7 @@ def url_source(url: str) -> SourceInput:
             "-i",
             url,
         ),
-        live=True,
+        live=not vod,
     )
 
 

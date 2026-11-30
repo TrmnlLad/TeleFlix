@@ -6,6 +6,87 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/auth/status": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Status",
+        "operationId": "status_auth_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Status Auth Status Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/pin": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Submit Pin",
+        "operationId": "submit_pin_auth_pin_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Logout",
+        "operationId": "logout_auth_logout_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/resolve": {
       "post": {
         "tags": [
@@ -3442,6 +3523,19 @@
         "title": "PelisplushdEpisodesResponse",
         "description": "Mirrors CuevanaEpisodesResponse: `seasons` is a list of per-season\nlists so the frontend can render tabs without regrouping."
       },
+      "PinIn": {
+        "properties": {
+          "pin": {
+            "type": "string",
+            "title": "Pin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pin"
+        ],
+        "title": "PinIn"
+      },
       "ProfileCreate": {
         "properties": {
           "name": {
@@ -4369,6 +4463,16 @@
           "attempts": {
             "type": "integer",
             "title": "Attempts"
+          },
+          "vod": {
+            "type": "boolean",
+            "title": "Vod",
+            "default": false
+          },
+          "out_time_s": {
+            "type": "number",
+            "title": "Out Time S",
+            "default": 0.0
           }
         },
         "type": "object",
@@ -4446,6 +4550,12 @@
             "title": "Height",
             "description": "demo: frame height",
             "default": 1080
+          },
+          "vod": {
+            "type": "boolean",
+            "title": "Vod",
+            "description": "url: a movie/episode. Encoded ahead of real time into a seekable event playlist; the session survives pauses.",
+            "default": false
           }
         },
         "type": "object",

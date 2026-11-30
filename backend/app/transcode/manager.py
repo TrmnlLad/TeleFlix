@@ -55,6 +55,8 @@ READY_TIMEOUT_S = 15.0
 EARLY_EXIT_S = 6.0
 #: Ended sessions stay listed (with their final stats) this long.
 KEEP_ENDED_S = 60.0
+#: A paused movie is not an abandoned one: VOD sessions survive 20 idle minutes.
+VOD_IDLE_S = 20 * 60.0
 
 
 class TranscodeUnavailable(ScraperError):
@@ -93,6 +95,7 @@ class SourceRequest:
     path: str | None = None
     fps: int = 60
     height: int = 1080
+    vod: bool = False
 
 
 @dataclass
@@ -117,6 +120,8 @@ class Session:
     attempts: int = 0
     started_mono: float = field(default_factory=time.monotonic)
     ended_mono: float | None = None
+    vod: bool = False
+    stopped: bool = False  # ended by the client (DELETE), not by finishing
     tasks: list[asyncio.Task[Any]] = field(default_factory=list)
 
     @property
@@ -148,6 +153,8 @@ class Session:
             "bitrate_kbps": round(p.bitrate_kbps, 1),
             "cpu_percent": round(self.cpu_percent, 1),
             "attempts": self.attempts,
+            "vod": self.vod,
+            "out_time_s": round(p.out_time_s, 1),
         }
 
 
@@ -259,7 +266,7 @@ class TranscodeManager:
         if req.kind == "url":
             raw = (req.url or "").strip()
             if raw.startswith("/") and not raw.startswith("//"):
-                return url_source(self_base + raw), raw.split("?")[0][-60:]
+                return url_source(self_base + raw, vod=req.vod), raw.split("?")[0][-60:]
             parsed = urlparse(raw)
             host = (parsed.hostname or "").lower()
             if parsed.scheme not in ("http", "https") or not host:
@@ -269,7 +276,7 @@ class TranscodeManager:
                     "source host is not allowed; add it to TRANSCODE_ALLOWED_HOSTS",
                     details={"host": host},
                 )
-            return url_source(raw), f"{host}{parsed.path[-40:]}"
+            return url_source(raw, vod=req.vod), f"{host}{parsed.path[-40:]}"
         raise TranscodeBadRequest(f"unknown source kind {req.kind}")
 
     # ── lifecycle ───────────────────────────────────────────────────────
@@ -314,6 +321,7 @@ class TranscodeManager:
             codec=st.codec,
             plan=plan,
             out_dir=out_dir,
+            vod=source.vod and source.kind == "url",
         )
         self.sessions[sid] = session
         self.started_total[st.name] = self.started_total.get(st.name, 0) + 1
@@ -441,6 +449,7 @@ class TranscodeManager:
 
     async def stop(self, sid: str) -> Session:
         s = self.get(sid)
+        s.stopped = True
         if s.active:
             s.status = "ended"
             s.ended_mono = time.monotonic()
@@ -495,10 +504,14 @@ class TranscodeManager:
         idle = get_settings().transcode_idle_timeout_s
         now = time.monotonic()
         for s in list(self.sessions.values()):
-            if s.active and now - s.last_access > idle:
+            limit = VOD_IDLE_S if s.vod else idle
+            if s.active and now - s.last_access > limit:
                 log.info("transcode_idle_stop", session=s.id, idle_s=round(now - s.last_access))
                 await self.stop(s.id)
-            if not s.active and s.ended_mono and now - s.ended_mono > KEEP_ENDED_S:
+            # A VOD that finished encoding is still being watched: keep its
+            # files until the viewer leaves (DELETE) or goes idle.
+            keep = s.vod and not s.stopped and now - s.last_access <= limit
+            if not s.active and s.ended_mono and now - s.ended_mono > KEEP_ENDED_S and not keep:
                 self._cleanup(s)
                 self.sessions.pop(s.id, None)
 

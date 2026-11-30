@@ -278,3 +278,27 @@ async def test_cpu_demo_session_end_to_end(transcode_client: httpx.AsyncClient) 
     assert stopped["status"] == "ended"
     bad = await transcode_client.get(f"{s['playlist']}/../../../etc/passwd")
     assert bad.status_code == 404
+
+
+def test_vod_url_source_reads_ahead_into_a_seekable_playlist() -> None:
+    src = fc.url_source("http://h/x.m3u8", vod=True)
+    assert not src.live
+    assert src.args[:4] == ("-readrate", "4", "-readrate_initial_burst", "30")
+    live = fc.url_source("http://h/x.m3u8")
+    assert live.live and "-readrate" not in live.args
+
+
+def test_best_variant_picks_highest_bandwidth_on_same_origin() -> None:
+    from app.transcode.router import pick_best_variant
+
+    master = (
+        "#EXTM3U\n"
+        "#EXT-X-STREAM-INF:PROGRAM-ID=1,BANDWIDTH=662499,RESOLUTION=888x480\nindex-f1.m3u8\n"
+        "#EXT-X-STREAM-INF:PROGRAM-ID=1,BANDWIDTH=2464766,RESOLUTION=1920x1036\nindex-f3.m3u8?t=1\n"
+        "#EXT-X-STREAM-INF:PROGRAM-ID=1,BANDWIDTH=1408592,RESOLUTION=1336x720\nindex-f2.m3u8\n"
+    )
+    url = "http://127.0.0.1:8001/cuevana/stream/abc/playlist.m3u8"
+    assert pick_best_variant(master, url) == "/cuevana/stream/abc/index-f3.m3u8?t=1"
+    assert pick_best_variant("#EXTM3U\n#EXTINF:4,\nseg1.ts\n", url) is None
+    offsite = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nhttps://evil.example/x.m3u8\n"
+    assert pick_best_variant(offsite, url) is None

@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+    "/auth/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_auth_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Pin */
+        post: operations["submit_pin_auth_pin_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: operations["logout_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/resolve": {
         parameters: {
             query?: never;
@@ -1215,6 +1266,11 @@ export interface components {
             /** Seasons */
             seasons: components["schemas"]["PelisplushdEpisode"][][];
         };
+        /** PinIn */
+        PinIn: {
+            /** Pin */
+            pin: string;
+        };
         /** ProfileCreate */
         ProfileCreate: {
             /** Name */
@@ -1621,6 +1677,16 @@ export interface components {
             cpu_percent: number;
             /** Attempts */
             attempts: number;
+            /**
+             * Vod
+             * @default false
+             */
+            vod: boolean;
+            /**
+             * Out Time S
+             * @default 0
+             */
+            out_time_s: number;
         };
         /** SourceIn */
         SourceIn: {
@@ -1652,6 +1718,12 @@ export interface components {
              * @default 1080
              */
             height: number;
+            /**
+             * Vod
+             * @description url: a movie/episode. Encoded ahead of real time into a seekable event playlist; the session survives pauses.
+             * @default false
+             */
+            vod: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -1684,6 +1756,81 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    status_auth_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    submit_pin_auth_pin_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logout_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     resolve_title: {
         parameters: {
             query?: never;

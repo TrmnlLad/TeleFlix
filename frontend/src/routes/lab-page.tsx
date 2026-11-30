@@ -280,10 +280,10 @@ function Launcher({
   const body = (): SessionCreate => ({
     source:
       kind === "demo"
-        ? { kind, fps, height: 1080 }
+        ? { kind, fps, height: 1080, vod: false }
         : kind === "media"
-          ? { kind, path: input.trim(), fps: 60, height: 1080 }
-          : { kind, url: input.trim(), fps: 60, height: 1080 },
+          ? { kind, path: input.trim(), fps: 60, height: 1080, vod: false }
+          : { kind, url: input.trim(), fps: 60, height: 1080, vod: false },
     ladder,
     codec,
     encoder,
