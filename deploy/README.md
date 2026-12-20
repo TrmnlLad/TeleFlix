@@ -39,6 +39,16 @@ that arrives through the tunnel needs a signed session cookie (30 days) from
 5 tries for 15 min, and everyone after 20 failures in an hour. Changing the PIN
 signs every device out. `/metrics` is never served publicly.
 
+`PUBLIC_PIN_HASH` (default set in `backend/app/config.py`) takes precedence
+over `PUBLIC_PIN`. It is a salted scrypt hash, so a forgotten PIN can be reset
+by committing a new hash and letting the deploy agent ship it:
+
+```
+python3 -c "import hashlib,secrets,getpass;p=getpass.getpass('PIN: ');s=secrets.token_bytes(16);print(f'scrypt\$15\$8\$1\${len(p)}\${s.hex()}\${hashlib.scrypt(p.encode(),salt=s,n=2**15,r=8,p=1,maxmem=2**26,dklen=32).hex()}')"
+```
+
+Set `PUBLIC_PIN_HASH=` (empty) in `backend/.env` to go back to the plaintext PIN.
+
 ```
 browser ──https──▶ Cloudflare ──▶ tunnel ──────── ──▶ 127.0.0.1:4175  com.teleflix.web
                                                    (vite preview: built bundle + API proxy)

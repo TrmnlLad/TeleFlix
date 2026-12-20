@@ -8,7 +8,10 @@ signed session cookie, minted by POST /auth/pin with the right PIN.
 * "Public" = Cloudflare stamped the request (Cf-Connecting-Ip, which cloudflared
   always sets and a client cannot strip) or the Host is a configured public
   name. LAN requests carry neither and pass untouched.
-* Fail closed: with no PUBLIC_PIN configured, public requests get 403.
+* The PIN is either PUBLIC_PIN (plaintext, from backend/.env) or, taking
+  precedence, PUBLIC_PIN_HASH (a salted scrypt hash, safe to commit), so a
+  forgotten PIN can be reset through a normal deploy.
+* Fail closed: with no PIN configured, public requests get 403.
 * Brute force: a 5-digit PIN is only 100k guesses, so wrong guesses lock the
   client IP (5 per 15 min) and, past 20 failures in an hour from anyone, PIN
   entry for everybody for an hour. At that rate a full search takes ~7 months.
@@ -22,6 +25,7 @@ through without buffering.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -86,6 +90,45 @@ guard = _Guard()
 _key_cache: dict[str, bytes] = {}
 
 
+def _parse_hash(value: str) -> tuple[int, int, int, int, bytes, bytes] | None:
+    try:
+        algo, log_n, r, p, length, salt, digest = value.split("$")
+        if algo != "scrypt":
+            return None
+        return int(log_n), int(r), int(p), int(length), bytes.fromhex(salt), bytes.fromhex(digest)
+    except ValueError:
+        return None
+
+
+def pin_configured() -> bool:
+    s = get_settings()
+    return bool(_parse_hash(s.public_pin_hash) or s.public_pin)
+
+
+def pin_length() -> int:
+    s = get_settings()
+    parsed = _parse_hash(s.public_pin_hash)
+    return parsed[3] if parsed else len(s.public_pin)
+
+
+def pin_matches(candidate: str) -> bool:
+    """Constant-time check against the hash if one is set, else PUBLIC_PIN."""
+    s = get_settings()
+    parsed = _parse_hash(s.public_pin_hash)
+    if parsed:
+        log_n, r, p, _, salt, digest = parsed
+        got = hashlib.scrypt(candidate.encode(), salt=salt, n=1 << log_n, r=r, p=p,
+                             maxmem=128 * 1024 * 1024, dklen=len(digest))
+        return hmac.compare_digest(got, digest)
+    return bool(s.public_pin) and hmac.compare_digest(candidate.encode(), s.public_pin.encode())
+
+
+def _pin_material() -> bytes:
+    """What the cookie key mixes in, so changing the PIN signs everyone out."""
+    s = get_settings()
+    return (s.public_pin_hash if _parse_hash(s.public_pin_hash) else s.public_pin).encode()
+
+
 def _key() -> bytes:
     s = get_settings()
     base = s.public_pin_secret.encode()
@@ -99,7 +142,7 @@ def _key() -> bytes:
                 KEY_FILE.chmod(0o600)
                 _key_cache["file"] = KEY_FILE.read_bytes()
         base = _key_cache["file"]
-    return hashlib.sha256(b"teleflix-pin-gate\0" + base + b"\0" + s.public_pin.encode()).digest()
+    return hashlib.sha256(b"teleflix-pin-gate\0" + base + b"\0" + _pin_material()).digest()
 
 
 def make_cookie(now: float | None = None) -> str:
@@ -193,7 +236,7 @@ class PinGateMiddleware:
             return await _reply(send, 404, "NOT_FOUND", "Not available on the public site.")
         if path in OPEN_PATHS:
             return await self.app(scope, receive, send)
-        if not get_settings().public_pin:
+        if not pin_configured():
             return await _reply(send, 403, "PUBLIC_DISABLED", "Public access is not configured.")
         if not cookie_ok(_cookie(headers)):
             if scope["type"] == "websocket":
@@ -217,24 +260,24 @@ async def status(request: Request) -> dict[str, Any]:
         return {"required": False, "ok": True, "locked_s": 0}
     return {"required": True, "ok": cookie_ok(request.cookies.get(COOKIE)),
             "locked_s": guard.locked_for(client_ip(h)),
-            "configured": bool(get_settings().public_pin),
-            "pin_length": len(get_settings().public_pin)}
+            "configured": pin_configured(),
+            "pin_length": pin_length()}
 
 
 @router.post("/pin")
 async def submit_pin(body: PinIn, request: Request) -> JSONResponse:
     h = dict(request.headers)
-    pin = get_settings().public_pin
     if not is_public(h):
         return JSONResponse({"ok": True})
-    if not pin:
+    if not pin_configured():
         return JSONResponse({"error": {"code": "PUBLIC_DISABLED", "message": "Public access is not configured."}}, 403)
     ip = client_ip(h)
     wait = guard.locked_for(ip)
     if wait:
         return JSONResponse({"error": {"code": "PIN_LOCKED", "message": "Too many tries.", "retry_s": wait}},
                             429, headers={"Retry-After": str(wait)})
-    if not hmac.compare_digest(body.pin.strip().encode(), pin.encode()):
+    # scrypt takes ~0.1 s; keep it off the event loop so streams don't stutter.
+    if not await asyncio.to_thread(pin_matches, body.pin.strip()):
         guard.fail(ip)
         return JSONResponse({"error": {"code": "PIN_WRONG", "message": "Wrong PIN.",
                                        "retry_s": guard.locked_for(ip)}}, 401)

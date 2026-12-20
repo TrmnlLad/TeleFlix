@@ -307,6 +307,13 @@ class Settings(BaseSettings):
         default="",
         description="PIN required for tunnel traffic. Empty = tunnel traffic is refused outright.",
     )
+    public_pin_hash: str = Field(
+        default="scrypt$15$8$1$8$2ebfbbf4bb87f7227d22d9fbcc79c57d$"
+        "0e52abdb1f1b3872310372efd723bb7903d19d707d64d0ccb3b4a78adf43d3dc",
+        description="scrypt$<log2 N>$<r>$<p>$<pin length>$<salt hex>$<hash hex>. When set it "
+        "replaces PUBLIC_PIN, so the PIN can be reset from the repo without the plaintext "
+        "ever being committed. Empty = use PUBLIC_PIN.",
+    )
     public_pin_secret: str = Field(
         default="",
         description="HMAC key for the PIN session cookie. Empty = a random key kept in "

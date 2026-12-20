@@ -16,6 +16,7 @@ CF = {"cf-connecting-ip": "203.0.113.7"}
 def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setenv("PUBLIC_PIN", "24680")
     monkeypatch.setenv("PUBLIC_PIN_SECRET", "test-secret")
+    monkeypatch.setenv("PUBLIC_PIN_HASH", "")  # plaintext mode; hash mode tested below
     get_settings.cache_clear()
     pin_gate.guard.__init__()
     app = FastAPI()
@@ -118,3 +119,43 @@ def test_tunnel_https_sends_hsts_and_lan_does_not(client: TestClient) -> None:
     assert "strict-transport-security" not in client.get("/auth/status").headers
     lan = client.get("/profiles", headers={"x-forwarded-proto": "http"})
     assert lan.status_code == 200
+
+
+def _scrypt_hash(pin: str, log_n: int = 10) -> str:
+    import hashlib
+
+    salt = b"0123456789abcdef"
+    digest = hashlib.scrypt(pin.encode(), salt=salt, n=1 << log_n, r=8, p=1, dklen=32)
+    return f"scrypt${log_n}$8$1${len(pin)}${salt.hex()}${digest.hex()}"
+
+
+def test_pin_hash_overrides_plain_pin(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PUBLIC_PIN_HASH", _scrypt_hash("11223344"))
+    get_settings.cache_clear()
+    status = client.get("/auth/status", headers=CF).json()
+    assert status["configured"] is True
+    assert status["pin_length"] == 8
+    assert client.post("/auth/pin", json={"pin": "24680"}, headers=CF).status_code == 401
+    assert client.post("/auth/pin", json={"pin": "11223344"}, headers=CF).status_code == 200
+    assert client.get("/profiles", headers=CF).json() == ["a"]
+
+
+def test_pin_hash_alone_is_enough(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PUBLIC_PIN", "")
+    monkeypatch.setenv("PUBLIC_PIN_HASH", _scrypt_hash("11223344"))
+    get_settings.cache_clear()
+    assert client.get("/profiles", headers=CF).status_code == 401
+    assert client.post("/auth/pin", json={"pin": "11223344"}, headers=CF).status_code == 200
+
+
+def test_malformed_pin_hash_falls_back_to_plain_pin(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PUBLIC_PIN_HASH", "not-a-hash")
+    get_settings.cache_clear()
+    assert client.post("/auth/pin", json={"pin": "24680"}, headers=CF).status_code == 200
+
+
+def test_committed_default_hash_parses() -> None:
+    from app.config import Settings
+
+    parsed = pin_gate._parse_hash(Settings.model_fields["public_pin_hash"].default)
+    assert parsed is not None and parsed[3] >= 8
