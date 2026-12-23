@@ -214,6 +214,7 @@ async def extract_with_failover(
     *,
     preferred: str | None = None,
     max_attempts: int = 2,
+    verify: Callable[[ExtractedStream], Awaitable[None]] | None = None,
 ) -> tuple[ExtractedStream, list[str]]:
     """Try up to `max_attempts` embeds in priority order; return the
     first one that succeeds. Raises ExtractorError once we've exhausted
@@ -227,6 +228,9 @@ async def extract_with_failover(
     `preferred` (if given) is tried first regardless of `embeds` order
     AND doesn't consume from the failover-budget — user explicitly
     asked for it, we honor that without compromising the auto path.
+
+    `verify` (if given) runs on each extracted stream before it is
+    accepted; raising ExtractorError rejects it and failover continues.
     """
     # Build try-order: preferred first (if it exists in embeds), then
     # the embeds in the order they were passed.
@@ -279,6 +283,8 @@ async def extract_with_failover(
                     extractor(url, client),
                     timeout=PER_ATTEMPT_TIMEOUT_S,
                 )
+                if verify is not None:
+                    await verify(result)
                 log.info(
                     "cuevana_extract_ok",
                     provider=name,

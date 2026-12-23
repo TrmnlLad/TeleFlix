@@ -50,6 +50,17 @@ IP_BLOCKED_HOSTS: frozenset[str] = frozenset(
     }
 )
 
+# Hosts that must ALWAYS be fetched direct, never through the Worker.
+#
+# doodstream's CDN (`*.cloudatacdn.com`) signs each mp4 URL for the IP that
+# called /pass_md5, and the Worker's ALLOWED_HOSTS (tools/cf-worker-proxy)
+# doesn't list it either, so a Worker-routed fetch is a guaranteed 403.
+# Before this list existed, one slow first byte on dood's throttled CDN got
+# the node learned as "blocked" by `mark_blocked`, and from then on every
+# play from that node returned 403 until the backend restarted (seen
+# 2026-12-22 on s822nfg.cloudatacdn.com, series 95314 S3E5).
+NEVER_PROXY_HOSTS: frozenset[str] = frozenset({"cloudatacdn.com"})
+
 # Hosts learned at RUNTIME via `mark_blocked()` after a direct fetch showed
 # the IP-block signature. Merged into `_host_is_blocked` alongside the static
 # list above. Cleared on restart, which is fine — it re-learns in one request.
@@ -98,8 +109,20 @@ def _proxy_url() -> str | None:
     return url.rstrip("/") if url else None
 
 
+def _matches(host: str, names: frozenset[str] | set[str]) -> bool:
+    return host in names or any(host.endswith("." + n) for n in names)
+
+
+def never_proxy(url: str) -> bool:
+    """True for hosts whose URLs only work fetched direct (see NEVER_PROXY_HOSTS)."""
+    host = host_of(url)
+    return bool(host) and _matches(host, NEVER_PROXY_HOSTS)
+
+
 def _host_is_blocked(host: str) -> bool:
     h = host.lower()
+    if _matches(h, NEVER_PROXY_HOSTS):
+        return False
     if h in IP_BLOCKED_HOSTS or h in _RUNTIME_BLOCKED_HOSTS:
         return True
     for blocked in IP_BLOCKED_HOSTS:
@@ -111,6 +134,11 @@ def _host_is_blocked(host: str) -> bool:
 def is_configured() -> bool:
     """True iff a worker URL is set (whether or not the host needs it)."""
     return _proxy_url() is not None
+
+
+def can_proxy(url: str) -> bool:
+    """True iff a failed direct fetch of `url` may be retried via the Worker."""
+    return is_configured() and not never_proxy(url)
 
 
 def host_of(url: str) -> str:
@@ -137,10 +165,25 @@ def mark_blocked(url: str) -> bool:
     unbounded-but-tiny (one short string per CDN alias ever seen).
     """
     host = host_of(url)
-    if not host or _host_is_blocked(host):
+    if not host or _host_is_blocked(host) or _matches(host, NEVER_PROXY_HOSTS):
         return False
     _RUNTIME_BLOCKED_HOSTS.add(host)
     return True
+
+
+def is_runtime_learned(url: str) -> bool:
+    """True iff the host is Worker-routed only because `mark_blocked` learned it."""
+    return host_of(url) in _RUNTIME_BLOCKED_HOSTS
+
+
+def unmark_blocked(url: str) -> bool:
+    """Forget a runtime-learned host, e.g. after the Worker also failed for it
+    and a direct fetch worked. Static IP_BLOCKED_HOSTS are never touched."""
+    host = host_of(url)
+    if host in _RUNTIME_BLOCKED_HOSTS:
+        _RUNTIME_BLOCKED_HOSTS.discard(host)
+        return True
+    return False
 
 
 def should_proxy(url: str) -> bool:
@@ -167,6 +210,16 @@ def proxify(url: str) -> str:
     proxy = _proxy_url()
     if not proxy:
         return url
+    return f"{proxy}/?u={quote(url, safe='')}"
+
+
+def via_worker(url: str) -> str | None:
+    """The Worker-wrapped URL whether or not the host is listed as blocked
+    (for a retry after a dropped direct connection), or None if no Worker
+    is configured or the host must stay direct."""
+    proxy = _proxy_url()
+    if not proxy or never_proxy(url):
+        return None
     return f"{proxy}/?u={quote(url, safe='')}"
 
 

@@ -18,13 +18,15 @@ LiteSpeed in front of them caches edge-side anyway.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app.api.cuevana_stream_proxy import remember_cuevana_stream
+from app.api.cuevana_stream_proxy import probe_progressive, remember_cuevana_stream
 from app.cache.factory import get_cache
 from app.extractors import cf_proxy
 from app.extractors.cuevana import (
@@ -539,7 +541,76 @@ async def _build_resolve_response(
     return resp
 
 
+# A resolve can take minutes (browser-based providers, ~60s each), but
+# Cloudflare drops a tunnelled request at 100s with a 524, which the
+# player showed as "ad-free failed". So each resolve runs as a shared
+# background task: a request waits up to RESOLVE_WAIT_S, then gets a 202
+# and asks again, joining the SAME task (no duplicate extraction). A
+# finished task stays joinable for RESOLVE_KEEP_S so a poll that arrives
+# just after completion still gets its error (successes are also cached
+# for 5 min by _build_resolve_response); a Retry after that starts fresh.
+RESOLVE_WAIT_S = 80.0
+RESOLVE_KEEP_S = 10.0
+_inflight: dict[str, asyncio.Task[CuevanaResolveResponse]] = {}
+
+
+def _forget_later(key: str, task: asyncio.Task[CuevanaResolveResponse]) -> None:
+    if not task.cancelled():
+        task.exception()  # mark retrieved; awaiters still get it re-raised
+
+    def _drop() -> None:
+        if _inflight.get(key) is task:
+            del _inflight[key]
+
+    asyncio.get_running_loop().call_later(RESOLVE_KEEP_S, _drop)
+
+
+async def _verify_playable(stream: Any) -> None:
+    """Reject an extracted progressive stream the proxy can't fetch, so
+    failover moves to the next provider instead of returning a dead link."""
+    if stream.kind != "mp4":
+        return
+    status = await probe_progressive(
+        stream.url,
+        referer=stream.referer,
+        user_agent=stream.user_agent,
+        cookies=stream.cookies,
+    )
+    if status not in (200, 206):
+        raise ExtractorError(
+            f"{stream.provider}: extracted URL is not playable "
+            f"(upstream HTTP {status or 'no response'})"
+        )
+
+
 async def _resolve_from_embeds(
+    *, cache_key: str, **kwargs: Any
+) -> CuevanaResolveResponse | JSONResponse:
+    """Cache hit, else join (or start) the shared resolve task for this key.
+    kwargs are _do_resolve's other parameters."""
+    cached = await get_cache().get(cache_key)
+    if cached:
+        try:
+            return CuevanaResolveResponse.model_validate({**cached, "cached": True})
+        except Exception:
+            log.warning("cuevana_resolve_cache_invalid", key=cache_key)
+
+    task = _inflight.get(cache_key)
+    if task is None:
+        task = asyncio.create_task(_do_resolve(cache_key=cache_key, **kwargs))
+        _inflight[cache_key] = task
+        task.add_done_callback(lambda t, k=cache_key: _forget_later(k, t))
+    try:
+        return await asyncio.wait_for(asyncio.shield(task), RESOLVE_WAIT_S)
+    except asyncio.TimeoutError:
+        return JSONResponse(
+            {"pending": True, "detail": "still extracting; request again to keep waiting"},
+            status_code=202,
+            headers={"Retry-After": "1", "Cache-Control": "no-store"},
+        )
+
+
+async def _do_resolve(
     *,
     raw_embeds: list[dict[str, Any]],
     lang: str | None,
@@ -576,14 +647,6 @@ async def _resolve_from_embeds(
 
     _ = path, post_id  # accepted but currently unused at this layer
 
-    cache = get_cache()
-    cached = await cache.get(cache_key)
-    if cached:
-        try:
-            return CuevanaResolveResponse.model_validate({**cached, "cached": True})
-        except Exception:
-            log.warning("cuevana_resolve_cache_invalid", key=cache_key)
-
     # --- Path A: try cuevana's own providers ---
     #
     # max_attempts=4 (bumped from 2 on 2026-05-29 after episode 1/5 of
@@ -609,7 +672,8 @@ async def _resolve_from_embeds(
         tried: list[str] = []
         try:
             stream, tried = await extract_with_failover(
-                candidates_sorted, client, preferred=preferred, max_attempts=4
+                candidates_sorted, client, preferred=preferred, max_attempts=4,
+                verify=_verify_playable,
             )
             return await _build_resolve_response(
                 stream=stream, tried=tried, cache_key=cache_key, source="cuevana"
@@ -688,7 +752,7 @@ async def cuevana_resolve(
         description="Movie title — used to search repelisplus.buzz if cuevana has zero embeds.",
     ),
     year: int | None = Query(None, description="Release year (disambiguates repelisplus matches)."),
-) -> CuevanaResolveResponse:
+) -> CuevanaResolveResponse | JSONResponse:
     raw = await _get_json(f"/player/{post_id}")
     data = raw.get("data") or {}
     return await _resolve_from_embeds(
@@ -724,7 +788,7 @@ async def cuevana_episode_resolve(
         description="Series title — used to search repelisplus.buzz if cuevana returns empty embeds for this episode.",
     ),
     year: int | None = Query(None),
-) -> CuevanaResolveResponse:
+) -> CuevanaResolveResponse | JSONResponse:
     raw = await _get_json(f"/episode/{post_id}/{season}/{episode}")
     data = raw.get("data") or {}
     return await _resolve_from_embeds(
