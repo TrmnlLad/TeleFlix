@@ -18,6 +18,7 @@
 //      API. Without these their HTML5 video element will refuse to play
 //      under autoplay or fail to enter fullscreen.
 
+import { EmbedFrame } from "@/components/embed-frame";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -369,19 +370,7 @@ function RepelisplusIframePlayer({
           })}
         </div>
       )}
-      <div className="relative w-full overflow-hidden rounded-lg bg-black">
-        <div className="aspect-video">
-          <iframe
-            key={selectedUrl}
-            src={selectedUrl}
-            title="Reproductor (repelisplus)"
-            className="h-full w-full"
-            allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-            allowFullScreen
-            referrerPolicy="unsafe-url"
-          />
-        </div>
-      </div>
+      <EmbedFrame src={selectedUrl} title="Reproductor (repelisplus)" />
     </div>
   );
 }
@@ -894,24 +883,7 @@ function Player({
           )}
         </div>
       )}
-      <div className="relative w-full overflow-hidden rounded-lg bg-black">
-        <div className="aspect-video">
-          {/* No `sandbox` attribute — providers (doodstream especially)
-              refuse playback when they detect one. The same-origin
-              policy still isolates the iframe from our app.
-              referrerpolicy=unsafe-url sends our app's URL as Referer;
-              providers reject empty Referer. */}
-          <iframe
-            key={selectedUrl}
-            src={selectedUrl}
-            title="Reproductor"
-            className="h-full w-full"
-            allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-            allowFullScreen
-            referrerPolicy="unsafe-url"
-          />
-        </div>
-      </div>
+      <EmbedFrame src={selectedUrl} title="Reproductor" />
     </div>
   );
 }

@@ -374,7 +374,7 @@ async def cuevana_stream_proxy(
         the Worker. A CDN alias we haven't seen before is indistinguishable
         from a healthy one until it drops us, so we learn on first failure
         instead of requiring the host be pre-listed."""
-        return not via_cf_proxy and cf_proxy.is_configured()
+        return not via_cf_proxy and cf_proxy.can_proxy(upstream_url)
 
     # `endswith(".m3u8")` is wrong when the URL has a query string
     # (variants on streamwish carry `?t=…&s=…`). Match on the path
@@ -615,6 +615,43 @@ async def cuevana_stream_proxy(
             )
             return Response(status_code=502, content=b"")
 
+    if (
+        cf_resp.status_code >= 400
+        and via_cf_proxy
+        and cf_proxy.is_runtime_learned(upstream_url)
+    ):
+        # The host is Worker-routed only because one direct fetch hiccuped
+        # earlier. If the Worker refuses too (its allowlist 403s unknown
+        # hosts; IP-bound tokens 403 from CF's IPs), that learning was
+        # wrong: forget it and go direct, instead of failing every play
+        # from this host until the next restart.
+        status_via_cf = cf_resp.status_code
+        with suppress(Exception):
+            await stream_ctx.__aexit__(None, None, None)
+        with suppress(Exception):
+            await session.close()
+        cf_proxy.unmark_blocked(upstream_url)
+        log.warning(
+            "cuevana_proxy_segment_worker_failed_retrying_direct",
+            status=status_via_cf,
+            host=cf_proxy.host_of(upstream_url),
+        )
+        via_cf_proxy = False
+        fetch_url, fwd_headers = _build_fetch(False)
+        session, stream_ctx = _open_stream(fetch_url, fwd_headers)
+        try:
+            cf_resp = await stream_ctx.__aenter__()
+        except Exception as e3:
+            with suppress(Exception):
+                await session.close()
+            log.warning(
+                "cuevana_proxy_segment_curl_cffi_error",
+                url=upstream_url[:120],
+                via_cf_proxy=False,
+                error=str(e3),
+            )
+            return Response(status_code=502, content=b"")
+
     if cf_resp.status_code >= 400:
         log.warning(
             "cuevana_proxy_segment_error",
@@ -727,3 +764,65 @@ async def cuevana_stream_proxy(
         media_type=media_type,
         headers=safe_headers,
     )
+
+
+async def probe_progressive(
+    url: str, *, referer: str, user_agent: str, cookies: str = ""
+) -> int:
+    """Fetch the first 2 bytes of a progressive (mp4) stream the way the
+    segment proxy will (direct, or via the Worker for blocked hosts, with
+    the same direct -> Worker retry on a dropped connection). Returns the
+    upstream HTTP status, or 0 when no response arrived at all.
+
+    Used at resolve time so failover skips a source whose URL extracts fine
+    but can't actually be played (e.g. a dood CDN node that 403s us),
+    rather than handing the player a link that fails on the first request.
+    Never used for HLS: playlist tokens can be single-use.
+    """
+    settings = get_settings()
+
+    def _req(via_proxy: bool) -> tuple[str, dict[str, str]]:
+        if via_proxy:
+            h = cf_proxy.headers_for_proxy(
+                referer=referer, user_agent=user_agent, cookies=cookies or None
+            )
+            target = cf_proxy.via_worker(url) or url
+        else:
+            h = {
+                "Referer": referer,
+                "User-Agent": user_agent,
+                "Accept-Language": "es-419,es;q=0.9,en;q=0.8",
+                "Sec-Fetch-Dest": "empty",
+                "Sec-Fetch-Mode": "cors",
+                "Sec-Fetch-Site": "cross-site",
+            }
+            if cookies:
+                h["Cookie"] = cookies
+            target = url
+        h.update({"Accept": "*/*", "Accept-Encoding": "identity", "Range": "bytes=0-1"})
+        return target, h
+
+    async def _get(via_proxy: bool) -> int:
+        target, h = _req(via_proxy)
+        async with CfAsyncSession() as session:
+            r = await session.get(
+                target, headers=h, impersonate="chrome131",
+                timeout=settings.http_timeout_s, stream=True,
+            )
+            status = r.status_code
+            with suppress(Exception):
+                await r.aclose()
+            return status
+
+    via = cf_proxy.should_proxy(url)
+    try:
+        return await _get(via)
+    except Exception as e:
+        log.info("cuevana_probe_error", host=cf_proxy.host_of(url), via_cf_proxy=via, error=str(e)[:160])
+        if via or not cf_proxy.can_proxy(url):
+            return 0
+    try:
+        return await _get(True)
+    except Exception as e:
+        log.info("cuevana_probe_error", host=cf_proxy.host_of(url), via_cf_proxy=True, error=str(e)[:160])
+        return 0

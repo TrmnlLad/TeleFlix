@@ -22,6 +22,21 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   return (await r.json()) as T;
 }
 
+// A resolve can outlast Cloudflare's 100s request limit, so the backend
+// answers 202 after ~80s while extraction keeps running; asking again joins
+// the same extraction. Five rounds is ~6.5 min, past the backend's worst case.
+const RESOLVE_MAX_ROUNDS = 5;
+
+async function getResolveJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  for (let round = 0; round < RESOLVE_MAX_ROUNDS; round++) {
+    const r = await apiFetch(apiUrl(path), { signal });
+    if (r.status === 202) continue;
+    if (!r.ok) throw new Error(`cuevana upstream ${r.status} on ${path}`);
+    return (await r.json()) as T;
+  }
+  throw new Error(`cuevana resolve still pending after ${RESOLVE_MAX_ROUNDS} rounds on ${path}`);
+}
+
 export function cuevanaSearch(
   q: string,
   signal?: AbortSignal,
@@ -143,7 +158,7 @@ export function cuevanaResolve(
   opts: ResolveOpts = {},
   signal?: AbortSignal,
 ): Promise<CuevanaResolveResponse> {
-  return getJson(
+  return getResolveJson(
     `/cuevana/title/${postId}/resolve${buildResolveQuery(opts)}`,
     signal,
   );
@@ -157,7 +172,7 @@ export function cuevanaEpisodeResolve(
   opts: ResolveOpts = {},
   signal?: AbortSignal,
 ): Promise<CuevanaResolveResponse> {
-  return getJson(
+  return getResolveJson(
     `/cuevana/title/${postId}/episode/${season}/${episode}/resolve${buildResolveQuery(opts)}`,
     signal,
   );
